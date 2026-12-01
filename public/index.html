@@ -210,7 +210,7 @@ function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggl
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 function modal(t,m,cls,fn){$('mi2').className='ic '+(cls||'');$('mi2').textContent=cls==='b'?'✕':'✓';$('mt').textContent=t;$('mm').innerHTML=esc(m).replace(/\n/g,'<br>');$('md').classList.add('on');if(!cls)burst(innerWidth/2,innerHeight/2.4,40);$('mo').onclick=()=>{$('md').classList.remove('on');fn&&fn()}}
 function err(id,m){const e=$('e-'+id);e.textContent=m||'';e.classList.toggle('on',!!m)}
-function loadUsage(){try{const u=JSON.parse(localStorage.getItem(KEY)||'null');if(!u)return null;if(u.startedAt&&Date.now()-new Date(u.startedAt)>864e5){localStorage.removeItem(KEY);return null}return u.isUsing?u:null}catch{return null}}
+function loadUsage(){try{const u=JSON.parse(localStorage.getItem(KEY)||'null');if(!u)return null;return u.isUsing?u:null}catch{return null}}
 const saveUsage=d=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch{}},clearUsage=()=>{try{localStorage.removeItem(KEY)}catch{}};
 
 /* cars */
@@ -271,7 +271,7 @@ b.disabled=true;b.textContent='กำลังดึงตำแหน่ง...'
 await new Promise(res=>{const w=navigator.geolocation.watchPosition(p=>{pts.push({lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy});s.textContent='⏳ ปรับความแม่นยำ ±'+Math.round(p.coords.accuracy)+' ม.';if(p.coords.accuracy<=15){navigator.geolocation.clearWatch(w);res()}},()=>{navigator.geolocation.clearWatch(w);res()},{enableHighAccuracy:true,timeout:20000,maximumAge:0});setTimeout(()=>{navigator.geolocation.clearWatch(w);res()},8000)});
 b.disabled=false;if(!pts.length){s.textContent='❌ ดึงตำแหน่งไม่ได้ กรุณาอนุญาต GPS';b.textContent='ลองใหม่';return}
 retLoc=pts.reduce((a,c)=>a.accuracy<c.accuracy?a:c);s.innerHTML='✅ ได้ตำแหน่งแล้ว ±'+Math.round(retLoc.accuracy)+' ม. · <a href="https://www.google.com/maps?q='+retLoc.lat+','+retLoc.lng+'" target="_blank" rel="noopener" style="color:var(--pri)">ดูแผนที่</a>';b.textContent='✓ ดึงตำแหน่งสำเร็จ'};
-$('ret').onclick=async()=>{const u=loadUsage();if(!u)return toast('ไม่พบข้อมูลการใช้รถ');if(!retLoc){toast('⚠️ กรุณาดึงตำแหน่ง GPS ก่อนคืนรถ');return}
+$('ret').onclick=async()=>{let u=loadUsage();if(!u&&user){try{const d=await fetch('/get-pending-record?userId='+encodeURIComponent(user.userId)).then(r=>r.json());if(d.record){const r=d.record;u={isUsing:true,carPlate:r.car,carModel:String(r.car).split(':')[0].trim(),startedAt:r.timestamp,userName:r.name,userId:user.userId,mileage:r.mileage};saveUsage(u)}}catch{}}if(!u)return toast('ไม่พบข้อมูลการใช้รถ');if(!retLoc){toast('⚠️ กรุณาดึงตำแหน่ง GPS ก่อนคืนรถ');return}
 const rt=new Date(),sec=Math.max(0,Math.floor((rt-new Date(u.startedAt))/1e3)),m=Math.floor(sec/60),h=Math.floor(m/60);const dur=h>0?h+' ชั่วโมง '+m%60+' นาที':m>0?m+' นาที '+sec%60+' วินาที':sec+' วินาที';
 const b=$('ret');b.disabled=true;b.textContent='กำลังบันทึก...';clearInterval(tmr);
 try{const r=await jpost('/update-return-status',{carPlate:u.carPlate,returnedAt:rt.toISOString(),durationText:dur,returnLocation:retLoc,userId:u.userId});const d=await r.json().catch(()=>({}));
