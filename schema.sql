@@ -58,3 +58,23 @@ CREATE INDEX IF NOT EXISTS idx_requests_user     ON requests(user_id);
 -- Migration: เพิ่ม photo_key (รัน 1 ครั้ง บน DB ที่มีอยู่แล้ว)
 -- ===================================================
 ALTER TABLE records ADD COLUMN photo_key TEXT;
+
+-- ===================================================
+-- Migration: ตั้งค่าระบบ (เช่น โหมดใช้งานรถต่างจังหวัด)
+-- ฟังก์ชันจะสร้างตารางนี้ให้อัตโนมัติ แต่รันเองได้เช่นกัน
+-- ===================================================
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT,
+  updated_at TEXT,
+  updated_by TEXT
+);
+
+-- ===================================================
+-- Migration: หลักฐานการยินยอม PDPA ตอนสมัคร
+-- (user-request.js เพิ่มคอลัมน์ให้อัตโนมัติ รันเองได้เช่นกัน; ถ้าขึ้น duplicate column แปลว่ามีแล้ว)
+-- ===================================================
+ALTER TABLE requests ADD COLUMN consent_version TEXT;
+ALTER TABLE requests ADD COLUMN consent_at TEXT;
+ALTER TABLE users ADD COLUMN consent_version TEXT;
+ALTER TABLE users ADD COLUMN consent_at TEXT;
