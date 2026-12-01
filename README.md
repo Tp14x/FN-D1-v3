@@ -1,273 +1,451 @@
-# 🚗 ระบบบันทึกการใช้รถ v3.0
-> Cloudflare Pages + D1 + R2 + LINE LIFF
+<div align="center">
+
+# 🚗 ระบบบันทึกการใช้รถ
+
+**บันทึกการใช้รถ · แจ้งเตือนเข้ากลุ่ม LINE · บล็อกอัตโนมัติเมื่อลืมคืน**
+
+`LINE LIFF` · `Cloudflare Pages Functions` · `D1 (SQLite)` · `R2` · `Python selfbot`
+
+</div>
 
 ---
 
-## 📁 โครงสร้างไฟล์
+## 📑 สารบัญ
+
+1. [ระบบนี้ทำอะไรได้](#-ระบบนี้ทำอะไรได้)
+2. [ภาพรวมสถาปัตยกรรม](#-ภาพรวมสถาปัตยกรรม)
+3. [โครงสร้างโปรเจกต์](#-โครงสร้างโปรเจกต์)
+4. [หน้าเว็บ](#-หน้าเว็บ)
+5. [API Endpoints](#-api-endpoints)
+6. [ฐานข้อมูล](#-ฐานข้อมูล)
+7. [Flow การทำงานหลัก](#-flow-การทำงานหลัก)
+8. [กติกา 24 ชั่วโมง และโหมดต่างจังหวัด](#-กติกา-24-ชั่วโมง-และโหมดต่างจังหวัด)
+9. [Selfbot (fn.py)](#-selfbot-fnpy)
+10. [PDPA และการยินยอม](#-pdpa-และการยินยอม)
+11. [การติดตั้งและ Deploy](#-การติดตั้งและ-deploy)
+12. [ตั้งค่า (Config / Secrets)](#-ตั้งค่า-config--secrets)
+13. [แก้ปัญหาที่พบบ่อย](#-แก้ปัญหาที่พบบ่อย)
+14. [ประวัติการอัปเดต](#-ประวัติการอัปเดต)
+
+---
+
+## ✨ ระบบนี้ทำอะไรได้
+
+| กลุ่ม | ความสามารถ |
+|---|---|
+| 👤 **ผู้ใช้ (พนักงาน)** | สมัครใช้งานผ่าน LINE · บันทึกการใช้รถ (ทะเบียน, เลขไมล์, สาเหตุ, ปลายทางบนแผนที่) · ถ่ายรูปเลขไมล์ (บังคับ) · จับเวลาใช้รถ · คืนรถพร้อมพิกัด GPS |
+| 👑 **ผู้ดูแล (Admin)** | แดชบอร์ดสถิติ · อนุมัติ/ปฏิเสธคำขอสมัคร · จัดการผู้ใช้ (แก้ไข, ระงับ, ปลดบล็อก) · ดู/แก้/ลบประวัติ · ทำรายการแทนผู้ใช้ · **เปิด-ปิดโหมดใช้งานรถต่างจังหวัด** |
+| 🤖 **อัตโนมัติ (Selfbot)** | ส่งการ์ดแจ้งเตือนออกรถ/คืนรถเข้ากลุ่ม LINE · เตือนเมื่อใช้ครบ 23 ชม. · บล็อกอัตโนมัติเมื่อเกิน 24 ชม. · รายงานสรุปรายวัน/สัปดาห์/เดือน |
+| 📊 **สาธารณะ** | หน้าประวัติการใช้รถ ค้นหา/กรอง/Export CSV ดูรูปเลขไมล์ |
+| 🔒 **PDPA** | ข้อกำหนดและการยินยอมตอนสมัคร พร้อมบันทึกเวอร์ชันและเวลาที่ยินยอม |
+
+---
+
+## 🏗 ภาพรวมสถาปัตยกรรม
+
+```mermaid
+flowchart LR
+    subgraph Client["📱 ผู้ใช้"]
+        LIFF["index.html<br/>(LINE LIFF)"]
+        ADM["admin.html"]
+        HIS["history.html"]
+    end
+
+    subgraph CF["☁️ Cloudflare Pages"]
+        FN["Functions<br/>(/functions/*.js)"]
+        D1[("D1<br/>users · records<br/>requests · settings")]
+        R2[("R2<br/>รูปเลขไมล์")]
+    end
+
+    subgraph Bot["🤖 เซิร์ฟเวอร์ของคุณ"]
+        SB["fn.py<br/>(LINE selfbot + Flask)"]
+    end
+
+    LINE["💬 กลุ่ม LINE"]
+
+    LIFF --> FN
+    ADM --> FN
+    HIS --> FN
+    FN <--> D1
+    FN <--> R2
+    FN -- "webhook<br/>checkout / return / announce" --> SB
+    SB -- "poll ทุก 30 นาที<br/>/get-car-status" --> FN
+    SB -- "block-user · get-report · get-blocked" --> FN
+    SB --> LINE
+```
+
+- **เว็บ + API** อยู่บน Cloudflare Pages (โฟลเดอร์ `public/` คือหน้าเว็บ, `functions/` คือ API)
+- **Selfbot** รันบนเครื่องของคุณ เชื่อมกับเว็บสองทาง: เว็บยิง webhook มาหา selfbot และ selfbot ดึงข้อมูลจากเว็บด้วย `SELFBOT_SECRET`
+
+---
+
+## 📁 โครงสร้างโปรเจกต์
 
 ```
-car-system/
-├── public/
-│   ├── index.html       ← LIFF App หลัก (บันทึกการใช้รถ)
-│   ├── history.html     ← หน้าประวัติสาธารณะ
-│   └── admin.html       ← หน้าจัดการ Admin
-├── functions/
-│   ├── _shared.js              ← CORS + utilities
-│   ├── get-user.js             ← GET /get-user
-│   ├── user-request.js         ← POST /user-request
-│   ├── save-record.js          ← POST /save-record
-│   ├── upload-photo.js         ← POST /upload-photo  ✅ ใหม่
-│   ├── get-photo.js            ← GET  /get-photo     ✅ ใหม่
-│   ├── update-return-status.js ← POST /update-return-status
-│   ├── update-user.js          ← POST/GET /update-user
-│   ├── log-login.js            ← POST /log-login
-│   ├── get-records.js          ← GET /get-records
-│   └── admin-action.js         ← POST /admin-action
-├── schema.sql           ← สร้าง D1 tables (อัปเดตแล้ว)
-├── wrangler.toml        ← Cloudflare config (เพิ่ม R2 แล้ว)
-└── package.json
+FN-D1-v3/
+├── public/                      ← หน้าเว็บ (static)
+│   ├── index.html               ← LIFF App หลัก: สมัคร / บันทึกใช้รถ / คืนรถ
+│   ├── admin.html               ← หน้าจัดการ Admin
+│   ├── history.html             ← ประวัติการใช้รถ (สาธารณะ)
+│   ├── privacy.html             ← นโยบายความเป็นส่วนตัว (PDPA)
+│   └── proof.html               ← แบบฟอร์ม PROOF สั่งงาน (แยกอิสระ ไม่เกี่ยวกับระบบรถ)
+│
+├── functions/                   ← API (Cloudflare Pages Functions)
+│   ├── _shared.js               ← CORS, ok/err, ตั้งค่าระบบ (settings), โหมดต่างจังหวัด
+│   │
+│   ├── get-user.js              ← ข้อมูลผู้ใช้/สิทธิ์
+│   ├── user-request.js          ← สมัครใช้งาน (+บันทึกการยินยอม PDPA)
+│   ├── update-user.js           ← อัปเดตรูปโปรไฟล์
+│   ├── log-login.js             ← บันทึกเวลาเข้าใช้ล่าสุด
+│   │
+│   ├── save-record.js           ← บันทึกการใช้รถ (ออกรถ)
+│   ├── update-return-status.js  ← คืนรถ
+│   ├── get-pending-record.js    ← รายการที่ค้างของผู้ใช้ + สถานะโหมดต่างจังหวัด
+│   ├── get-records.js           ← ประวัติทั้งหมด (history/admin)
+│   ├── upload-photo.js          ← อัปโหลดรูปเลขไมล์ → R2
+│   ├── get-photo.js             ← ดึงรูปจาก R2
+│   │
+│   ├── admin-action.js          ← คำสั่ง Admin ทั้งหมด (approve, toggle, outstation ฯลฯ)
+│   ├── block-user.js            ← บล็อกผู้ใช้ (เรียกโดย selfbot)
+│   ├── unblock-user.js          ← ปลดบล็อกตามชื่อ
+│   ├── get-blocked.js           ← รายชื่อผู้ใช้ที่ถูกบล็อก
+│   │
+│   ├── get-car-status.js        ← สถานะรถที่ใช้อยู่ (active / overdue) สำหรับ selfbot
+│   ├── get-report.js            ← สรุปรายงาน daily / weekly / monthly
+│   └── notify-line.js           ← ส่งแจ้งเตือนผ่าน selfbot
+│
+├── schema.sql                   ← สร้างตาราง D1 + migrations
+├── wrangler.toml                ← Cloudflare config (D1, R2, ตัวแปร)
+├── package.json
+└── README.md
+```
+
+> 💡 ไฟล์ selfbot `fn.py` อยู่นอกโปรเจกต์นี้ (รันบนเครื่อง/VPS ของคุณ) — ดูหัวข้อ [Selfbot](#-selfbot-fnpy)
+
+---
+
+## 🖥 หน้าเว็บ
+
+| URL | ไฟล์ | ผู้ใช้ | หน้าที่ |
+|---|---|---|---|
+| `/` | `index.html` | พนักงาน (ผ่าน LINE) | สมัคร → รออนุมัติ → บันทึกใช้รถ → จับเวลา → คืนรถ |
+| `/admin` | `admin.html` | Admin เท่านั้น | จัดการระบบทั้งหมด (ดูตารางด้านล่าง) |
+| `/history` | `history.html` | ทุกคน | ตารางประวัติ ค้นหา กรอง Export CSV รูปเลขไมล์ รีเฟรชอัตโนมัติ |
+| `/privacy` | `privacy.html` | ทุกคน | นโยบายความเป็นส่วนตัว |
+| `/proof` | `proof.html` | ภายในทีมกราฟิก | ฟอร์ม PROOF สั่งงาน (คนละระบบ) |
+
+**หน้า Admin มี 5 แท็บ**
+
+| แท็บ | ทำอะไรได้ |
+|---|---|
+| 📊 แดชบอร์ด | สถิติรวม · **สวิตช์โหมดใช้งานรถต่างจังหวัด** |
+| 📝 คำขอสมัคร | อนุมัติ / ปฏิเสธ |
+| 👥 ผู้ใช้งาน | แก้ไขข้อมูล · ระงับ/เปิดใช้ · ปลดบล็อก · รีเซ็ต LIFF |
+| 🗂️ รายการใช้รถ | ดู แก้ไข ลบ บังคับคืนรถ · ดูรูปเลขไมล์ |
+| 🧾 บันทึกแทน | บันทึกการใช้รถ/คืนรถแทนผู้ใช้ |
+
+---
+
+## 🔌 API Endpoints
+
+**สัญลักษณ์การยืนยันตัวตน:** 🌐 เปิดสาธารณะ · 🔑 ต้องมี `secret` (SELFBOT_SECRET) · 👑 Admin (`requestingUserId` หรือ `secret`)
+
+| Method | Path | Auth | หน้าที่ |
+|---|---|:-:|---|
+| GET | `/get-user?userId=` | 🌐 | ข้อมูลผู้ใช้และสิทธิ์ (Admin เข้าครั้งแรกจะถูกสร้างอัตโนมัติ) |
+| POST | `/user-request` | 🌐 | `check` ตรวจคำขอที่รออยู่ · `submit` ส่งคำขอสมัคร (**ต้องส่ง `consent`**) |
+| POST | `/update-user` | 🌐 | อัปเดตรูปโปรไฟล์ |
+| POST | `/log-login` | 🌐 | บันทึกเวลาเข้าใช้ล่าสุด |
+| POST | `/upload-photo` | 🌐 | อัปโหลดรูปเลขไมล์ไป R2 (JPG/PNG/GIF/WEBP, ≤10MB) |
+| GET | `/get-photo?key=` | 🌐 | ดึงรูปจาก R2 |
+| POST | `/save-record` | 🌐 | บันทึกการใช้รถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
+| POST | `/update-return-status` | 🌐 | คืนรถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
+| GET | `/get-pending-record?userId=` | 🌐 | รายการที่ยังไม่คืน + `outstation` |
+| GET | `/get-records` | 🌐 | ประวัติ (`userId`, `status`, `limit`, `offset`) |
+| POST | `/admin-action` | 👑 | `load` `approve` `reject` `save` `toggle` `records` `force-return` `delete-record` `edit-record` `proxy-save-record` `proxy-return` `get-active-records` `reset-liff` `unblock` `get-outstation` `set-outstation` |
+| GET | `/get-car-status?secret=` | 🔑 | รถที่ใช้อยู่ (`active`, `overdue`, `outstation_mode`) |
+| POST | `/block-user` | 🔑 | บล็อกผู้ใช้ (ถูกข้ามเมื่อเปิดโหมดต่างจังหวัด) |
+| POST | `/unblock-user` | 🔑 | ปลดบล็อกตามชื่อ |
+| GET | `/get-blocked?secret=` | 🔑 | รายชื่อผู้ใช้ที่ถูกบล็อก |
+| GET | `/get-report?period=&secret=` | 🔑 | รายงาน `daily` / `weekly` / `monthly` |
+| POST | `/notify-line` | 🔑 | ส่งแจ้งเตือนผ่าน selfbot |
+
+---
+
+## 🗄 ฐานข้อมูล
+
+```mermaid
+erDiagram
+    users ||--o{ records : "ใช้รถ"
+    users ||--o| requests : "สมัคร"
+
+    users {
+        text user_id PK "LINE User ID"
+        text name
+        text nickname
+        text phone
+        text department
+        text role "pending / user / admin"
+        text status "pending / active / blocked / inactive"
+        text picture_url
+        text consent_version "PDPA"
+        text consent_at "PDPA"
+    }
+    records {
+        text id PK
+        text user_id FK
+        text car "ทะเบียน"
+        text mileage
+        text reason
+        text route_text "ปลายทาง (JSON)"
+        real total_distance
+        text photo_key "R2"
+        text return_status "pending / returned"
+        text returned_at
+        text return_location "GPS (JSON)"
+        text timestamp "เวลาออกรถ"
+    }
+    requests {
+        text id PK
+        text user_id UK
+        text full_name
+        text status "pending"
+        text consent_version "PDPA"
+        text consent_at "PDPA"
+    }
+    settings {
+        text key PK "เช่น outstation_mode"
+        text value
+        text updated_at
+        text updated_by
+    }
+```
+
+| ตาราง | เก็บอะไร |
+|---|---|
+| `users` | ผู้ใช้ทั้งหมด พร้อมสิทธิ์ (`role`) และสถานะ (`status`) |
+| `records` | บันทึกการใช้รถทุกครั้ง ตั้งแต่ออกจนคืน |
+| `requests` | คำขอสมัครที่รอ Admin อนุมัติ |
+| `settings` | ตั้งค่าระบบแบบ key/value (สร้างอัตโนมัติ) เช่น `outstation_mode` = `1` หรือ `0` |
+
+---
+
+## 🔄 Flow การทำงานหลัก
+
+### 1) สมัครใช้งาน
+
+```mermaid
+sequenceDiagram
+    actor U as พนักงาน
+    participant L as index.html (LIFF)
+    participant F as /user-request
+    actor A as Admin
+
+    U->>L: เปิดผ่าน LINE (ดึงชื่อ+รูปจาก LIFF)
+    L->>U: ฟอร์มสมัคร + ข้อกำหนด PDPA
+    U->>L: กรอกข้อมูล + ติ๊กยินยอม
+    L->>F: submit (formData + consent)
+    F-->>L: success (บันทึกเวอร์ชัน+เวลายินยอม)
+    A->>F: อนุมัติผ่าน /admin
+    Note over U,A: ผู้ใช้เข้าใช้งานได้
+```
+
+### 2) ออกรถ → คืนรถ
+
+```mermaid
+sequenceDiagram
+    actor U as พนักงาน
+    participant L as index.html
+    participant F as Functions
+    participant R as R2
+    participant D as D1
+    participant S as selfbot
+    participant G as กลุ่ม LINE
+
+    U->>L: เลือกรถ, เลขไมล์, สาเหตุ, ปลายทาง, ถ่ายรูปไมล์
+    L->>F: POST /upload-photo
+    F->>R: เก็บรูป → photoKey
+    L->>F: POST /save-record
+    F->>D: INSERT records (pending)
+    F-)S: webhook type=checkout
+    S->>G: การ์ด "บันทึกการใช้รถ"
+
+    Note over U,L: ...ใช้รถ (จับเวลา)...
+
+    U->>L: กดดึงตำแหน่ง GPS → กดคืนรถ
+    L->>F: POST /update-return-status
+    F->>D: UPDATE → returned
+    F-)S: webhook type=return
+    S->>G: การ์ด "แจ้งเตือนการคืนรถ"
+```
+
+### 3) ลืมคืนรถ (กติกาปกติ)
+
+```mermaid
+flowchart TD
+    A["selfbot เช็คทุก 30 นาที<br/>GET /get-car-status"] --> B{"โหมดต่างจังหวัด<br/>เปิดอยู่?"}
+    B -- "ใช่" --> Z["ไม่ทำอะไร<br/>(ไม่เตือน ไม่บล็อก)"]
+    B -- "ไม่" --> C{"ใช้ไปกี่ชั่วโมง?"}
+    C -- "23 – 24 ชม." --> D["⏰ ส่งการ์ดเตือน 'เหลือ 1 ชม.'"]
+    C -- "เกิน 24 ชม." --> E["POST /block-user<br/>🚫 บล็อก + ส่งการ์ดแจ้ง"]
+    E --> F["Admin ปลดบล็อกด้วย<br/>!unblock หรือหน้า /admin"]
 ```
 
 ---
 
-## 🚀 ขั้นตอนการ Deploy (ครั้งแรก)
+## 🧭 กติกา 24 ชั่วโมง และโหมดต่างจังหวัด
 
-### 1. สร้าง D1 Database
-```bash
-npx wrangler d1 create car-tracker-db
-```
-คัดลอก `database_id` ที่ได้ไปใส่ใน `wrangler.toml`
+| | โหมดปกติ (ปิด) | โหมดต่างจังหวัด (เปิด) |
+|---|---|---|
+| ใช้รถเกิน 24 ชม. | ถูกบล็อกอัตโนมัติ | **ไม่ถูกบล็อก** |
+| คืนรถเกิน 24 ชม. | คืนไม่ได้ถ้าถูกบล็อก | **คืนได้ ไม่จำกัดชั่วโมง** |
+| แจ้งเตือน 23 ชม. / ลืมคืน | ส่งเข้ากลุ่ม | **ไม่ส่ง** |
+| ผลกับผู้ใช้ | — | **ทุกคนพร้อมกัน** |
 
-### 2. สร้าง R2 Bucket  ✅ ใหม่
+**วิธีเปิด/ปิด**
+- 🖥 หน้า `/admin` → แท็บแดชบอร์ด → สวิตช์ "โหมดใช้งานรถต่างจังหวัด" (มีหน้าต่างยืนยัน)
+- 💬 LINE: `!outstation on` · `!outstation off` · `!outstation` (ดูสถานะ) — เฉพาะ admin ที่อยู่ใน `admid`
+
+**เมื่อสถานะเปลี่ยน** ระบบส่งประกาศเข้ากลุ่ม LINE อัตโนมัติ และหน้า `index.html` แสดงแถบ "🧭 โหมดใช้งานรถต่างจังหวัดเปิดอยู่" (รีเฟรชสถานะทุก 5 นาที)
+
+**ข้อควรระวัง**
+- ⚠️ ขณะเปิดโหมด ระบบไม่เตือนรถที่ค้างนาน — อย่าลืมปิดเมื่อไม่จำเป็น
+- ⚠️ ถ้าปิดโหมดตอนที่ยังมีรถค้างเกิน 24 ชม. รอบเช็กถัดไป (≤30 นาที) จะบล็อกและเตือนคนนั้นทันที ควรให้คืนรถก่อนปิด
+- ผู้ใช้ที่ถูกบล็อกอยู่ก่อนเปิดโหมด ยังคืนรถไม่ได้ (ต้องให้ Admin ปลดบล็อก)
+
+---
+
+## 🤖 Selfbot (fn.py)
+
+โปรแกรม Python แยกต่างหาก (LINE selfbot + Flask webhook) ทำหน้าที่ส่งข้อความเข้าไลน์และคุมกติกาอัตโนมัติ
+
+**ส่วนที่เกี่ยวกับระบบรถ**
+
+| ส่วน | หน้าที่ |
+|---|---|
+| Webhook `POST /webhook` (port 5000) | รับ `checkout`, `return`, `overdue_alert`, `announce` จากเว็บ แล้วส่ง Flex เข้ากลุ่ม ตรวจ header `X-Selfbot-Secret` |
+| `check_near_overdue()` | ทุก 30 นาที เตือน 23 ชม. และบล็อกเมื่อเกิน 24 ชม. (ข้ามเมื่อ `outstation_mode`) |
+| Scheduler รายงาน | ส่งรายงานรายสัปดาห์ (เสาร์ 18:00) และรายเดือน (วันที่ 1 เวลา 08:00) |
+
+**คำสั่งในไลน์ (สำหรับ admin ใน `admid`)**
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `!cars` | ดูสถานะรถที่ใช้อยู่ตอนนี้ |
+| `!report daily` / `weekly` / `monthly` | ส่งรายงานสรุป |
+| `!blocked` | รายชื่อผู้ถูกบล็อก |
+| `!unblock <ชื่อ>` | ปลดบล็อก (และรีเซ็ต LIFF) |
+| `!resetliff <ชื่อ>` | รีเซ็ต LIFF session |
+| `!info <ชื่อ>` | ดูข้อมูลผู้ใช้ |
+| `!notify_register <MID>` | ส่งการ์ดแจ้งอนุมัติสมัครให้ผู้ใช้ |
+| `!outstation` `on` / `off` | โหมดต่างจังหวัด |
+| `!check_system` | ทดสอบเชื่อมต่อเว็บ/Flex ทั้งหมด |
+| `!ping` | เช็กว่าบอทออนไลน์ |
+
+> เมื่อเว็บ deploy ใหม่ ต้อง **ไม่ลืมอัปเดต `SELFBOT_WEBHOOK_URL`** ถ้าใช้ cloudflared quick tunnel เพราะลิงก์เปลี่ยนทุกครั้งที่รันใหม่ (ต้องต่อท้ายด้วย `/webhook`)
+
+---
+
+## 🔒 PDPA และการยินยอม
+
+- ตอนสมัคร (`index.html`) มีกล่องสรุปข้อมูลที่เก็บ + ช่องติ๊กยินยอม (ไม่ติ๊กไว้ให้) + ลิงก์ไป `/privacy`
+- ฝั่งเซิร์ฟเวอร์ `user-request.js` **ปฏิเสธการสมัครที่ไม่มี `consent.accepted = true`**
+- บันทึก `consent_version` และ `consent_at` ใน `requests` และ `users` (คอลัมน์ถูกเพิ่มให้อัตโนมัติ)
+- เปลี่ยนเวอร์ชันนโยบายได้ที่ค่าคงที่ `PDPA_VER` ใน `index.html` และข้อความใน `privacy.html`
+- ⚠️ ก่อนใช้จริงให้แก้ช่องไฮไลต์เหลืองใน `privacy.html` (ค้นหา `[แก้ไข`): ชื่อบริษัท · ช่องทางติดต่อ · ระยะเวลาเก็บข้อมูล และให้ผู้เชี่ยวชาญด้านกฎหมาย/PDPA ตรวจทาน
+
+---
+
+## 🚀 การติดตั้งและ Deploy
+
+### ครั้งแรก
+
 ```bash
+# 1) สร้างฐานข้อมูลและที่เก็บรูป
+npx wrangler d1 create car-tracker-db            # คัดลอก database_id ไปใส่ wrangler.toml
 npx wrangler r2 bucket create car-tracker-photos
+
+# 2) สร้างตารางทั้งหมด
+npx wrangler d1 execute car-tracker-db --remote --file=./schema.sql
+
+# 3) deploy
+npx wrangler pages deploy public
 ```
 
-### 3. รัน Schema
-```bash
-npx wrangler d1 execute car-tracker-db --file=./schema.sql
-```
+จากนั้นที่ **Cloudflare Dashboard → Pages → โปรเจกต์ → Settings**
+- **Functions → D1 bindings:** `DB` → `car-tracker-db`
+- **Functions → R2 bindings:** `PHOTOS` → `car-tracker-photos`
+- **Environment variables:** ตามตารางในหัวข้อถัดไป
 
-### 4. แก้ไข wrangler.toml
-```toml
-[vars]
-ADMIN_USER_ID = "Uxxxxxxxxxxxxxxxxx"   ← LINE User ID ของ Admin
-ALLOWED_ORIGIN = "https://your-project.pages.dev"
-```
+ตั้งค่า `CFG` ใน `public/index.html` (LIFF ID, Google Maps key, พิกัดบริษัท) แล้วลงทะเบียน Endpoint URL ของ LIFF ให้ตรงกับโดเมนเว็บ
 
-### 5. แก้ไข index.html
-```js
-const CONFIG = {
-  liffId: '...',                         ← LIFF ID
-  googleMapsKey: 'YOUR_GOOGLE_MAPS_KEY', ← Google Maps API Key
-  originLatLng: { lat: 14.975..., lng: 102.125... }, ← พิกัดบริษัท
-}
-```
+### อัปเดต
 
-### 6. Deploy ขึ้น Cloudflare Pages
 ```bash
 npx wrangler pages deploy public
 ```
-หรือ push ขึ้น GitHub แล้วเชื่อม Cloudflare Pages
 
-### 7. ตั้งค่า Cloudflare Pages  ✅ อัปเดต
-- ไปที่ Pages → Settings → Environment Variables
-- เพิ่ม: `ADMIN_USER_ID`, `ALLOWED_ORIGIN`
-- ไปที่ Pages → Settings → Functions → D1 bindings → เพิ่ม `DB`
-- ไปที่ Pages → Settings → Functions → R2 bindings → เพิ่ม `PHOTOS` → `car-tracker-photos`  ✅ ใหม่
+### DB เดิมที่เคยใช้เวอร์ชันก่อนหน้า (Migration)
 
----
-
-## 🔄 Migration สำหรับ DB ที่มีอยู่แล้ว
-
-ถ้า Deploy บน DB เดิมแล้ว ให้รัน migration เพิ่ม column:
+`schema.sql` เก็บ migration ไว้ท้ายไฟล์ ถ้าขึ้น `duplicate column name` แปลว่ามีอยู่แล้ว ข้ามได้
 
 ```bash
-npx wrangler d1 execute car-tracker-db --command="ALTER TABLE records ADD COLUMN photo_key TEXT;"
+npx wrangler d1 execute car-tracker-db --remote --command="ALTER TABLE records ADD COLUMN photo_key TEXT;"
 ```
+
+> ตาราง `settings` และคอลัมน์ `consent_*` ระบบสร้างให้อัตโนมัติเมื่อถูกเรียกใช้ครั้งแรก
 
 ---
 
-## ✅ ฟีเจอร์ทั้งหมด
+## ⚙️ ตั้งค่า (Config / Secrets)
 
-### หน้า LIFF (index.html)
-- [x] สมัครใช้งาน + รอ Admin อนุมัติ
-- [x] บันทึกการใช้รถ (รถ, ไมล์, สาเหตุ)
-- [x] แผนที่ Google Maps เลือกปลายทาง 3 จุด
-- [x] คำนวณระยะทาง + เวลา
-- [x] ถ่ายรูปเลขไมล์ → **อัปโหลดจริงไปยัง R2**  ✅ อัปเดต
-- [x] shareTargetPicker (ไม่มี await ก่อน)
-- [x] หน้าคืนรถ + ดึง GPS
-- [x] Timer นับเวลาใช้รถ
-- [x] Flex Message แจ้งกลุ่มตอนออกรถ + คืนรถ
+| ชื่อ | ที่ตั้งค่า | ใช้ทำอะไร |
+|---|---|---|
+| `ADMIN_USER_ID` | wrangler.toml / Pages env | LINE User ID ของ Admin หลัก |
+| `SELFBOT_MID` | wrangler.toml / Pages env | MID ของบัญชี selfbot (ได้สิทธิ์ admin-action) |
+| `ALLOWED_ORIGIN` | wrangler.toml / Pages env | โดเมนเว็บที่อนุญาต CORS |
+| `SELFBOT_WEBHOOK_URL` | wrangler.toml / Pages env | URL ของ selfbot ต่อท้ายด้วย `/webhook` |
+| `SELFBOT_SECRET` | **Pages env แบบ Secret** | รหัสยืนยันระหว่างเว็บกับ selfbot ต้องตรงกับ `fn.py` |
+| `DB` / `PHOTOS` | Bindings | D1 และ R2 |
 
-### หน้า History (history.html)
-- [x] แสดงรายการใช้รถทั้งหมด
-- [x] Stats summary
-- [x] ค้นหา + กรองตาม รถ / สถานะ / วันที่
-- [x] Export CSV
-- [x] **แสดงรูปเลขไมล์จริงในหน้าต่าง modal (แตะเพื่อขยาย)**  ✅ ใหม่
-- [x] Responsive (มือถือ + desktop)
-- [x] Auto refresh ทุก 2 นาที
+ฝั่ง selfbot (`fn.py`): `WEB_BASE_URL`, `SELFBOT_SECRET`, `LINE_GROUP_ID`, `LIFF_ID`, `admid` (รายชื่อ admin ที่สั่งคำสั่งได้), `WEBHOOK_PORT`
 
-### Admin Panel (admin.html)
-- [x] Login ด้วย LINE User ID
-- [x] แดชบอร์ด stats
-- [x] อนุมัติ / ปฏิเสธ คำขอสมัคร
-- [x] จัดการผู้ใช้ (แก้ไข, ระงับ, เปิดใช้)
-- [x] **ดูประวัติการใช้รถพร้อม thumbnail รูปเลขไมล์**  ✅ ใหม่
+### 🛡 ข้อแนะนำด้านความปลอดภัย
+
+- เก็บ `SELFBOT_SECRET` เป็น **Secret** ใน Cloudflare อย่าเขียนค่าจริงลง `wrangler.toml` หรือ commit ขึ้น Git
+- ย้ายรหัสผ่านไลน์/API key ใน `fn.py` ไปไว้ใน `.env` หรือ environment variable
+- จำกัด **Google Maps API key** ด้วย HTTP referrer ให้ใช้ได้เฉพาะโดเมนเว็บของคุณ
+- ตั้ง `ALLOWED_ORIGIN` เป็นโดเมนจริงเท่านั้น
+- ถ้าเคยเผลอแชร์ secret/รหัสผ่านที่ใดแล้ว ให้ **เปลี่ยนค่าใหม่ทั้งหมด**
 
 ---
 
-## 🖼️ R2 Photo Storage — วิธีทำงาน
+## 🩺 แก้ปัญหาที่พบบ่อย
 
-```
-User เลือกรูปใน LIFF
-    → preview แสดงทันที (base64)
-    → กด "บันทึก & แชร์"
-    → shareTargetPicker เปิดขึ้น (ไม่มี await ขวาง)
-    → หลัง share สำเร็จ:
-        POST /upload-photo  (multipart/form-data)
-        → R2: PUT photos/{timestamp}_{random}.jpg
-        → ได้ photoKey กลับมา
-        POST /save-record  (JSON รวม photoKey)
-        → D1: INSERT records (... photo_key)
-
-Admin / History ดูรูป:
-    GET /get-photo?key=photos/...jpg
-    → R2: GET object → stream กลับ
-```
-
-**Limits:** รองรับ JPG, PNG, GIF, WEBP | ขนาดสูงสุด 10MB | Cache 1 ปี
+| อาการ | สาเหตุที่พบบ่อย | วิธีแก้ |
+|---|---|---|
+| กดบันทึก/คืนรถแล้ว **ไลน์ไม่เด้ง** | `SELFBOT_WEBHOOK_URL` ผิดหรือ tunnel หมดอายุ · selfbot ดับ | รัน `cloudflared` ใหม่ ใส่ลิงก์ล่าสุด + `/webhook` แล้ว deploy |
+| **คืนรถไม่ได้** ขึ้นว่าบัญชีถูกระงับ | ผู้ใช้ถูกบล็อกเพราะเกิน 24 ชม. | Admin ปลดบล็อก (`!unblock` หรือหน้า `/admin`) |
+| คืนรถแล้วขึ้น "ไม่พบรายการการใช้รถที่ค้างอยู่" | ถูกคืนไปแล้ว หรือ Admin บังคับคืนไปก่อน | รีเฟรชหน้า · ตรวจที่แท็บรายการใช้รถ |
+| ใช้รถนานแล้วหน้า "ไม่พบข้อมูลการใช้รถ" | (แก้แล้วใน v3.3) ข้อมูลในเครื่องถูกลบเมื่อเกิน 24 ชม. | อัปเดต `index.html` ล่าสุด |
+| ไม่เห็นแถบ/สวิตช์โหมดต่างจังหวัด | deploy ไม่ครบทุกไฟล์ | deploy ทั้งโปรเจกต์ใหม่ |
+| `!outstation` ตอบ "ตั้งค่าไม่สำเร็จ" | เว็บยังไม่ได้ deploy เวอร์ชันที่มี endpoint นี้ | deploy เว็บก่อน |
+| สมัครไม่ได้ ขึ้นให้ยินยอม | ยังไม่ติ๊กช่องยินยอม PDPA | ติ๊กช่องยินยอมแล้วส่งใหม่ |
 
 ---
 
-## 📞 URL ที่ใช้งาน
+## 📝 ประวัติการอัปเดต
 
-| URL | คำอธิบาย |
-|-----|---------|
-| `/` | LIFF App หลัก |
-| `/history` | ประวัติสาธารณะ |
-| `/admin` | Admin Panel |
-| `POST /upload-photo` | อัปโหลดรูปไป R2 ✅ ใหม่ |
-| `GET /get-photo?key=...` | ดึงรูปจาก R2 ✅ ใหม่ |
-
----
-
-## 📁 โครงสร้างไฟล์
-
-```
-car-system/
-├── public/
-│   ├── index.html       ← LIFF App หลัก (บันทึกการใช้รถ)
-│   ├── history.html     ← หน้าประวัติสาธารณะ
-│   └── admin.html       ← หน้าจัดการ Admin
-├── functions/
-│   ├── _shared.js           ← CORS + utilities
-│   ├── get-user.js          ← GET /get-user
-│   ├── user-request.js      ← POST /user-request
-│   ├── save-record.js       ← POST /save-record
-│   ├── update-return-status.js ← POST /update-return-status
-│   ├── update-user.js       ← POST/GET /update-user
-│   ├── log-login.js         ← POST /log-login
-│   ├── get-records.js       ← GET /get-records
-│   └── admin-action.js      ← POST /admin-action
-├── schema.sql           ← สร้าง D1 tables
-├── wrangler.toml        ← Cloudflare config
-└── package.json
-```
+| เวอร์ชัน | สิ่งที่เปลี่ยน |
+|---|---|
+| **v3.4** | เพิ่มข้อกำหนดและการยินยอม PDPA ตอนสมัคร · หน้า `/privacy` · บันทึกหลักฐานยินยอม |
+| **v3.3** | แก้บั๊กคืนรถไม่ได้เมื่อใช้เกิน 24 ชม. (ข้อมูลในเครื่องถูกลบ) · เพิ่มตัวกู้ข้อมูลจากเซิร์ฟเวอร์ |
+| **v3.2** | แถบแจ้ง "โหมดต่างจังหวัดเปิดอยู่" ในหน้า index · ประกาศเข้ากลุ่ม LINE เมื่อเปิด/ปิดโหมด |
+| **v3.1** | **โหมดใช้งานรถต่างจังหวัด** (สวิตช์ใน admin + คำสั่ง `!outstation`) · ตาราง `settings` |
+| **v3.0** | ย้ายรูปเลขไมล์ไป R2 · ระบบ selfbot แจ้งเตือน/บล็อกอัตโนมัติ · รายงานสรุป · ทำรายการแทนผู้ใช้ |
 
 ---
 
-## 🚀 ขั้นตอนการ Deploy
-
-### 1. สร้าง D1 Database
-```bash
-npx wrangler d1 create car-tracker-db
-```
-คัดลอก `database_id` ที่ได้ไปใส่ใน `wrangler.toml`
-
-### 2. รัน Schema
-```bash
-npx wrangler d1 execute car-tracker-db --file=./schema.sql
-```
-
-### 3. แก้ไข wrangler.toml
-```toml
-[vars]
-ADMIN_USER_ID = "Uxxxxxxxxxxxxxxxxx"   ← LINE User ID ของ Admin
-ALLOWED_ORIGIN = "https://your-project.pages.dev"
-```
-
-### 4. แก้ไข index.html
-```js
-const CONFIG = {
-  liffId: '2007130450-YVNvyNbL',        ← LIFF ID เดิม (ไม่ต้องเปลี่ยน)
-  googleMapsKey: 'YOUR_GOOGLE_MAPS_KEY', ← Google Maps API Key
-  originLatLng: { lat: 14.975..., lng: 102.125... }, ← พิกัดบริษัท
-}
-```
-
-### 5. Deploy ขึ้น Cloudflare Pages
-```bash
-npx wrangler pages deploy public
-```
-หรือ push ขึ้น GitHub แล้วเชื่อม Cloudflare Pages
-
-### 6. ตั้งค่า Cloudflare Pages
-- ไปที่ Pages → Settings → Environment Variables
-- เพิ่ม: `ADMIN_USER_ID`, `ALLOWED_ORIGIN`
-- ไปที่ Pages → Settings → Functions → D1 bindings
-- เพิ่ม: binding = `DB` → database = `car-tracker-db`
-
----
-
-## ✅ ฟีเจอร์ทั้งหมด
-
-### หน้า LIFF (index.html)
-- [x] สมัครใช้งาน + รอ Admin อนุมัติ
-- [x] บันทึกการใช้รถ (รถ, ไมล์, สาเหตุ)
-- [x] แผนที่ Google Maps เลือกปลายทาง 3 จุด
-- [x] คำนวณระยะทาง + เวลา
-- [x] ถ่ายรูปเลขไมล์ (preview ก่อน)
-- [x] **shareTargetPicker ที่แก้แล้ว** (ไม่มี await ก่อน)
-- [x] หน้าคืนรถ + ดึง GPS
-- [x] Timer นับเวลาใช้รถ
-- [x] Flex Message แจ้งกลุ่มตอนออกรถ + คืนรถ
-
-### หน้า History (history.html)
-- [x] แสดงรายการใช้รถทั้งหมด
-- [x] Stats summary
-- [x] ค้นหา + กรองตาม รถ / สถานะ / วันที่
-- [x] Export CSV
-- [x] Responsive (มือถือ + desktop)
-- [x] Auto refresh ทุก 2 นาที
-
-### Admin Panel (admin.html)
-- [x] Login ด้วย LINE User ID
-- [x] แดชบอร์ด stats
-- [x] อนุมัติ / ปฏิเสธ คำขอสมัคร
-- [x] จัดการผู้ใช้ (แก้ไข, ระงับ, เปิดใช้)
-- [x] ดูประวัติการใช้รถ (Admin view)
-
----
-
-## 🔑 สาเหตุที่ shareTargetPicker ทำงานได้แล้ว
-
-ปัญหาเดิม: มี `await FileReader` (อ่านรูป) **ก่อน** เรียก `shareTargetPicker`
-→ LINE ตัด user gesture chain ทำให้เปิดไม่ได้
-
-วิธีแก้ในโค้ดใหม่:
-1. รูปภาพถูก **โหลดและแปลงเป็น base64 ตอนเลือกรูป** (event: `change`) ไม่ใช่ตอน submit
-2. ตอนกด submit: **validate → สร้าง message → เรียก shareTargetPicker ทันที** (ไม่มี await ใดๆ นำหน้า)
-3. หลังจาก share สำเร็จ **ค่อย** fetch บันทึก DB
-
----
-
-## 📞 URL ที่ใช้งาน
-
-| URL | คำอธิบาย |
-|-----|---------|
-| `https://your-project.pages.dev/` | LIFF App หลัก |
-| `https://your-project.pages.dev/history` | ประวัติสาธารณะ |
-| `https://your-project.pages.dev/admin` | Admin Panel |
+<div align="center">
+<sub>ระบบบันทึกการใช้รถ · Cloudflare Pages + D1 + R2 + LINE LIFF</sub>
+</div>
