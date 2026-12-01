@@ -145,6 +145,8 @@ body[data-t=eve] .app{background:#FFD3B8}body[data-t=eve] .app::before{content:"
 body[data-t=night] .app{background:#1E2B5E;box-shadow:0 6px 18px rgba(30,43,94,.35)}body[data-t=night] .app::before{content:"🌙"}body[data-t=night] .ttl{color:#fff}
 .reqm{background:#FFE3EC;color:#C23B22;border-radius:999px;padding:0 9px;font-size:12px;margin-left:8px}
 .osb{display:flex;align-items:center;gap:12px;margin:0 16px 12px;padding:12px 14px;border-radius:14px;background:#FFF7E6;border:1px solid #F2D9A6;color:#8A5300}.osb[hidden]{display:none}.osb .osi{font-size:24px;flex:none}.osb b{display:block;font-size:14px;color:#7A4700}.osb span:not(.osi){display:block;font-size:12.5px;margin-top:2px;line-height:1.4}
+.pdpa{border:1.5px solid #D8CCF5;background:#fff;border-radius:16px;padding:14px;font-size:13.5px;line-height:1.6}.pdpa-h{font-weight:700;font-size:15px;margin-bottom:4px}.pdpa p{margin:4px 0}.pdpa ul{margin:4px 0 8px;padding-left:20px}.pdpa li{margin:2px 0}.pdpa a{color:var(--pri);font-weight:600;text-decoration:underline}
+.pdpa .ck{display:flex;align-items:flex-start;gap:10px;margin-top:12px;cursor:pointer;font-size:14px;font-weight:500}.pdpa .ck input[type=checkbox]{width:24px;height:24px;min-width:24px;flex:none;padding:0;margin:1px 0 0;border-radius:6px;accent-color:var(--pri);cursor:pointer}
 </style>
 </head>
 <body>
@@ -161,6 +163,18 @@ body[data-t=night] .app{background:#1E2B5E;box-shadow:0 6px 18px rgba(30,43,94,.
 <div><label for="rp">เบอร์โทร</label><input id="rp" inputmode="tel" placeholder="08x-xxx-xxxx"><div class="err" id="e-rp"></div></div>
 <div><label for="rd">แผนก</label><select id="rd"><option value="">— เลือกแผนก —</option><option>AE</option><option>Graphics</option><option>Graphics &amp; Print</option><option>Prod &amp; Print</option><option>นักศึกษาฝึกงาน</option><option value="อื่นๆ">อื่นๆ (ระบุ)</option></select><div class="err" id="e-rd"></div></div>
 <div id="odw" style="display:none"><label for="ro">ระบุแผนก</label><input id="ro"></div>
+<div class="pdpa"><div class="pdpa-h">🔒 ข้อกำหนดและการยินยอม (PDPA)</div>
+<p>เมื่อสมัครใช้งาน ระบบจะเก็บและใช้ข้อมูลของท่าน ดังนี้</p>
+<ul>
+<li><b>จาก LINE:</b> ชื่อที่แสดง รูปโปรไฟล์ และ LINE User ID (ดึงอัตโนมัติผ่าน LINE LIFF)</li>
+<li><b>ที่ท่านกรอก:</b> ชื่อ-นามสกุล ชื่อเล่น เบอร์โทร แผนก</li>
+<li><b>ตอนใช้รถ:</b> ทะเบียนรถ เลขไมล์และรูปถ่ายเลขไมล์ สาเหตุ ปลายทาง เวลาออก-คืน และตำแหน่ง GPS ตอนที่ท่านกดดึงตำแหน่ง</li>
+<li><b>การแจ้งเตือนเข้ากลุ่ม LINE:</b> ชื่อ รูปโปรไฟล์ และข้อมูลการใช้รถของท่านจะแสดงให้สมาชิกกลุ่มเห็น</li>
+<li><b>กติกา 24 ชั่วโมง:</b> เตือนเมื่อใช้ครบ 23 ชม. และระงับบัญชีอัตโนมัติเมื่อเกิน 24 ชม. (ยกเว้นเมื่อเปิดโหมดต่างจังหวัด)</li>
+</ul>
+<a href="/privacy.html" id="pdpaLink">อ่านนโยบายความเป็นส่วนตัวฉบับเต็ม</a>
+<label class="ck" for="rc"><input type="checkbox" id="rc"><span>ข้าพเจ้าได้อ่านและยินยอมให้เก็บ ใช้ และเปิดเผยข้อมูลตามที่ระบุข้างต้นและตามนโยบายความเป็นส่วนตัว</span></label>
+<div class="err" id="e-rc"></div></div>
 <button class="btn" id="regBtn" type="submit" style="flex:none">ส่งคำขอสมัคร</button>
 </form>
 </section>
@@ -281,12 +295,15 @@ clearUsage();fireworks({left:20,width:innerWidth-40,top:innerHeight*.9});modal('
 $('cx').onclick=()=>{if(confirm('ยืนยันยกเลิกการใช้รถ?')){clearUsage();location.reload()}};
 
 /* register */
+const PDPA_VER='1.0';$('rc').onchange=()=>err('rc','');$('pdpaLink').onclick=e=>{e.preventDefault();const u=location.origin+'/privacy.html';try{if(liff.isInClient())return liff.openWindow({url:u,external:false})}catch{}window.open(u,'_blank')};
 $('rd').onchange=()=>$('odw').style.display=$('rd').value==='อื่นๆ'?'block':'none';
 $('regForm').onsubmit=async e=>{e.preventDefault();const n=$('rn').value.trim(),p=$('rp').value.trim(),d=$('rd').value,o=$('ro').value.trim();let ok=true;
 err('rn',n?'':'กรุณากรอกชื่อ-นามสกุล');err('rp',/^0\d{8,9}$/.test(p.replace(/[-\s]/g,''))?'':'กรุณากรอกเบอร์โทรให้ถูกต้อง');err('rd',d&&(d!=='อื่นๆ'||o)?'':'กรุณาเลือกแผนก');
-if(!n||!d||(d==='อื่นๆ'&&!o)||!/^0\d{8,9}$/.test(p.replace(/[-\s]/g,'')))return;
+err('rc',$('rc').checked?'':'กรุณากดยินยอมก่อนส่งคำขอสมัคร');
+if(!$('rc').checked){$('rc').scrollIntoView({behavior:'smooth',block:'center'})}
+if(!n||!d||(d==='อื่นๆ'&&!o)||!/^0\d{8,9}$/.test(p.replace(/[-\s]/g,''))||!$('rc').checked)return;
 const b=$('regBtn');b.disabled=true;b.textContent='กำลังส่ง...';
-try{const r=await jpost('/user-request',{action:'submit',userId:user.userId,displayName:user.displayName,pictureUrl:user.pictureUrl,formData:{fullName:n,nickname:$('rk').value.trim(),phone:p,department:d==='อื่นๆ'?o:d}}).then(r=>r.json());
+try{const r=await jpost('/user-request',{action:'submit',userId:user.userId,displayName:user.displayName,pictureUrl:user.pictureUrl,consent:{accepted:true,version:PDPA_VER},formData:{fullName:n,nickname:$('rk').value.trim(),phone:p,department:d==='อื่นๆ'?o:d}}).then(r=>r.json());
 if(r.duplicate){toast('คุณส่งคำขอไปแล้ว');wait(user.displayName,true)}else if(r.success){modal('ส่งคำขอสำเร็จ!','ขอบคุณคุณ '+n+'\nรอแอดมินยืนยันภายใน 24 ชั่วโมง','',()=>wait(n,false))}else toast('เกิดข้อผิดพลาด')}
 catch{toast('เกิดข้อผิดพลาด')}finally{b.disabled=false;b.textContent='ส่งคำขอสมัคร'}};
 function wait(n,had){$('wt').textContent=had?'รอการอนุมัติ':'ส่งคำขอแล้ว';$('wm').textContent='คุณ '+n+(had?' · กำลังรออนุมัติจากแอดมิน':' · คำขอได้รับแล้ว รอแอดมินยืนยัน');show('s-wait')}
