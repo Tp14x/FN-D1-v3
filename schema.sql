@@ -78,3 +78,10 @@ ALTER TABLE requests ADD COLUMN consent_version TEXT;
 ALTER TABLE requests ADD COLUMN consent_at TEXT;
 ALTER TABLE users ADD COLUMN consent_version TEXT;
 ALTER TABLE users ADD COLUMN consent_at TEXT;
+
+-- ===================================================
+-- Migration: ผู้ที่ออกแล้ว (ลาออก/ฝึกงานจบ) — ปกปิดข้อมูลในหน้าประวัติหลัง 15 วัน
+-- (ระบบเพิ่มคอลัมน์ให้อัตโนมัติ รันเองได้เช่นกัน; ถ้าขึ้น duplicate column แปลว่ามีแล้ว)
+-- ===================================================
+ALTER TABLE users ADD COLUMN left_at TEXT;      -- วันที่ออก YYYY-MM-DD
+ALTER TABLE users ADD COLUMN anon_emoji TEXT;   -- อีโมจิแทนรูปโปรไฟล์ (ไม่ซ้ำกัน)
