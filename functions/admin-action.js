@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode } from './_shared.js';
+import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -18,6 +18,8 @@ export async function onRequestPost(context) {
     }
 
     if (action === 'load') {
+      await ensureUserCols(env);
+      if (await isPickerMode(env)) await enforceOverdue(env);
       const [usersRes, reqRes, statsRes] = await Promise.all([
         env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC').all(),
         env.DB.prepare('SELECT * FROM requests ORDER BY submitted_at DESC').all(),
@@ -33,7 +35,19 @@ export async function onRequestPost(context) {
       const userMap = {};
       for (const u of usersRes.results) userMap[u.user_id] = u;
       const outstation = await isOutstationMode(env);
-      return ok({ userMap, requests: reqRes.results, stats: statsRes, outstation }, o);
+      const notifyMode = await getNotifyMode(env);
+      return ok({ userMap, requests: reqRes.results, stats: statsRes, outstation, notifyMode }, o);
+    }
+
+    // ── ช่องทางแจ้งเตือน: selfbot (VPS) หรือ ShareTargetPicker ──
+    if (action === 'get-notify-mode') {
+      return ok({ success: true, notifyMode: await getNotifyMode(env) }, o);
+    }
+
+    if (action === 'set-notify-mode') {
+      const mode = body.mode === 'picker' ? 'picker' : 'selfbot';
+      await setSetting(env, 'notify_mode', mode, requestingUserId || 'selfbot');
+      return ok({ success: true, notifyMode: mode }, o);
     }
 
     // ── โหมดใช้งานรถต่างจังหวัด (มีผลกับผู้ใช้ทุกคน) ──
@@ -50,7 +64,7 @@ export async function onRequestPost(context) {
       // แจ้งเตือนเข้ากลุ่ม LINE เมื่อสถานะเปลี่ยน (เฉพาะสั่งจากหน้าเว็บ admin;
       // ถ้าสั่งจากไลน์ผ่าน selfbot ด้วย secret → selfbot ส่งประกาศเองอยู่แล้ว จึงไม่ส่งซ้ำ)
       const fromSelfbot = secret === env.SELFBOT_SECRET;
-      if (on !== was && !fromSelfbot && env.SELFBOT_WEBHOOK_URL) {
+      if (on !== was && !fromSelfbot && env.SELFBOT_WEBHOOK_URL && !(await isPickerMode(env))) {
         let adminName = 'ผู้ดูแลระบบ';
         try {
           const u = await env.DB.prepare('SELECT nickname, name FROM users WHERE user_id = ?').bind(requestingUserId).first();
@@ -101,9 +115,20 @@ export async function onRequestPost(context) {
 
     if (action === 'save') {
       const { userId, userData } = body;
-      await env.DB.prepare(`UPDATE users SET name=?, nickname=?, phone=?, department=?, role=?, status=?, updated_at=? WHERE user_id=?`)
-        .bind(userData.name, userData.nickname||null, userData.phone, userData.department, userData.role, userData.status, new Date().toISOString(), userId).run();
-      return ok({ success: true }, o);
+      await ensureUserCols(env);
+
+      // วันที่ออก / ฝึกงานจบ (YYYY-MM-DD) — ว่าง = ยังทำงานอยู่
+      const leftAt = userData.leftAt ? String(userData.leftAt).slice(0, 10) : null;
+      if (leftAt && !/^\d{4}-\d{2}-\d{2}$/.test(leftAt)) return err('วันที่ออกไม่ถูกต้อง', 400, o);
+      const status = leftAt ? 'inactive' : userData.status;   // ออกแล้ว = ปิดใช้งานบัญชีด้วย
+
+      await env.DB.prepare(`UPDATE users SET name=?, nickname=?, phone=?, department=?, role=?, status=?, left_at=?, updated_at=? WHERE user_id=?`)
+        .bind(userData.name, userData.nickname||null, userData.phone, userData.department, userData.role, status, leftAt, new Date().toISOString(), userId).run();
+
+      let anonEmoji = null;
+      if (leftAt) anonEmoji = await assignAnonEmoji(env, userId);
+      else await env.DB.prepare('UPDATE users SET anon_emoji=NULL WHERE user_id=?').bind(userId).run();  // กลับมาทำงาน → คืนอีโมจิให้คนอื่นใช้ได้
+      return ok({ success: true, leftAt, anonEmoji }, o);
     }
 
     if (action === 'toggle') {
