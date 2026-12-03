@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, ensureUserCols, maskPhone, isAnonymized, assignAnonEmoji } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -6,6 +6,7 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const o = env.ALLOWED_ORIGIN;
   try {
+    await ensureUserCols(env);
     const url = new URL(request.url);
     const userId = url.searchParams.get('userId');
     const limit  = parseInt(url.searchParams.get('limit') || '200');
@@ -19,7 +20,7 @@ export async function onRequestGet(context) {
         r.reason, r.route_text, r.total_distance, r.total_time,
         r.has_photo, r.photo_key, r.return_status, r.returned_at,
         r.duration_text, r.return_location, r.timestamp,
-        u.picture_url, u.department
+        u.picture_url, u.department, u.left_at, u.anon_emoji
       FROM records r
       LEFT JOIN users u ON r.user_id = u.user_id
     `;
@@ -34,10 +35,20 @@ export async function onRequestGet(context) {
 
     const { results } = await env.DB.prepare(query).bind(...params).all();
 
-    const formatted = results.map(r => ({
+    // ผู้ที่ออกแล้วและครบ 15 วัน → ปกปิดเบอร์โทร + เปลี่ยนรูปเป็นอีโมจิ (ทำฝั่งเซิร์ฟเวอร์ ไม่ส่งข้อมูลจริงไปหน้าสาธารณะ)
+    const emojiOf = {};
+    for (const r of results) {
+      if (isAnonymized(r.left_at) && !r.anon_emoji && !emojiOf[r.user_id]) {
+        emojiOf[r.user_id] = await assignAnonEmoji(env, r.user_id);
+      }
+    }
+
+    const formatted = results.map(r => {
+      const anon = isAnonymized(r.left_at);
+      return {
       _id: r.id,
       name: r.name,
-      phone: r.phone,
+      phone: anon ? maskPhone(r.phone) : r.phone,
       car: r.car,
       mileage: r.mileage,
       reason: r.reason,
@@ -54,9 +65,11 @@ export async function onRequestGet(context) {
       })() : null,
       timestamp: r.timestamp,
       userId: r.user_id,
-      pictureUrl: r.picture_url || null,
+      pictureUrl: anon ? null : (r.picture_url || null),
+      avatarEmoji: anon ? (r.anon_emoji || emojiOf[r.user_id] || null) : null,
       department: r.department || null
-    }));
+      };
+    });
 
     const statsRes = await env.DB.prepare(`
       SELECT
