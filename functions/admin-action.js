@@ -132,11 +132,19 @@ export async function onRequestPost(context) {
     }
 
     if (action === 'toggle') {
-      const user = await env.DB.prepare('SELECT status FROM users WHERE user_id=?').bind(body.userId).first();
+      await ensureUserCols(env);
+      const user = await env.DB.prepare('SELECT status, left_at FROM users WHERE user_id=?').bind(body.userId).first();
       if (!user) return err('User not found', 404, o);
       const newStatus = user.status === 'active' ? 'inactive' : 'active';
-      await env.DB.prepare('UPDATE users SET status=?, updated_at=? WHERE user_id=?').bind(newStatus, new Date().toISOString(), body.userId).run();
-      return ok({ success: true, newStatus }, o);
+      const now = new Date().toISOString();
+      // เปิดใช้บัญชีของผู้ที่ถูกบันทึกว่า "ออกแล้ว" = กลับมาทำงาน → ยกเลิกสถานะออกแล้ว คืนรูป/เบอร์ในหน้าประวัติ และคืนอีโมจิ
+      const rejoined = newStatus === 'active' && !!user.left_at;
+      if (rejoined) {
+        await env.DB.prepare('UPDATE users SET status=?, left_at=NULL, anon_emoji=NULL, updated_at=? WHERE user_id=?').bind(newStatus, now, body.userId).run();
+      } else {
+        await env.DB.prepare('UPDATE users SET status=?, updated_at=? WHERE user_id=?').bind(newStatus, now, body.userId).run();
+      }
+      return ok({ success: true, newStatus, rejoined }, o);
     }
 
     if (action === 'records') {
