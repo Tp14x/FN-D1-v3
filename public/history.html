@@ -196,6 +196,7 @@ body[data-t=night] .hero{background:#1E2B5E}body[data-t=night] .hero h1,body[dat
 body[data-t=night] .road .dash{background:repeating-linear-gradient(90deg,#5E73B8 0 18px,transparent 18px 36px)}
 .fh b{white-space:nowrap}
 #tp{z-index:28}
+.av.em{font-size:22px;line-height:1;background:#fff;color:inherit}
 </style>
 </head>
 <body>
@@ -222,7 +223,7 @@ const ymd=d=>new Date(d).toLocaleDateString('sv-SE');
 const hm=s=>s?new Date(s).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'—';
 const dt=s=>s?new Date(s).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)}
-function av(r){const n=r.name||'?',a=document.createElement('span');a.className='av';if(r.pictureUrl){const i=new Image();i.src=r.pictureUrl;i.alt='';i.referrerPolicy='no-referrer';i.onerror=()=>{a.textContent=n.charAt(0)};a.appendChild(i)}else a.textContent=n.charAt(0);return a.outerHTML}
+function av(r){const n=r.name||'?',a=document.createElement('span');a.className='av';if(r.avatarEmoji){a.className='av em';a.textContent=r.avatarEmoji;a.setAttribute('aria-label','ผู้ใช้ที่ออกแล้ว');return a.outerHTML}if(r.pictureUrl){const i=new Image();i.src=r.pictureUrl;i.alt='';i.referrerPolicy='no-referrer';i.onerror=()=>{a.textContent=n.charAt(0)};a.appendChild(i)}else a.textContent=n.charAt(0);return a.outerHTML}
 function count(el,to,dec){const t0=performance.now(),f=x=>{const p=Math.min(1,(x-t0)/700),v=to*(1-Math.pow(1-p,3));el.textContent=v.toLocaleString('th-TH',{maximumFractionDigits:dec||0,minimumFractionDigits:dec||0});if(p<1)requestAnimationFrame(f);else{el.classList.remove("pp");void el.offsetWidth;el.classList.add("pp")}};requestAnimationFrame(f)}
 async function load(){try{const d=await fetch('/get-records').then(r=>{if(!r.ok)throw 0;return r.json()});all=d.records||[];fleet();heat();recalc();$('upd').textContent='อัปเดตล่าสุด '+hm(new Date())+' น. · '+all.length+' รายการ'}
 catch{$('fd').innerHTML='<div class="empty"><b>⚠️</b>โหลดข้อมูลไม่สำเร็จ กรุณากดรีเฟรช</div>';$('upd').textContent='โหลดไม่สำเร็จ'}}
