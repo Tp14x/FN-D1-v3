@@ -22,18 +22,22 @@ export async function onRequestGet(context) {
       }
     }
 
-    const { results } = await env.DB.prepare('SELECT * FROM users').all();
+    // คืนเฉพาะข้อมูลของผู้ใช้ที่ขอ (ไม่ส่งข้อมูลคนอื่น เช่น เบอร์โทร ออกไปที่หน้าสาธารณะ)
     const userMap = {};
-    for (const u of results) {
-      userMap[u.user_id] = {
-        name: u.name,
-        phone: u.phone,
-        department: u.department,
-        role: u.role,
-        status: u.status,
-        pictureUrl: u.picture_url,
-        updatedAt: u.updated_at
-      };
+    if (requestingUserId) {
+      const u = await env.DB.prepare('SELECT * FROM users WHERE user_id = ?').bind(requestingUserId).first();
+      if (u) {
+        userMap[u.user_id] = {
+          name: u.name,
+          phone: u.phone,
+          department: u.department,
+          role: u.role,
+          status: u.status,
+          pictureUrl: u.picture_url,
+          updatedAt: u.updated_at,
+          leftAt: u.left_at || null   // ออกแล้ว (ลาออก / ฝึกงานจบ) — ใช้แสดงข้อความหน้าสิ้นสุดการใช้งาน
+        };
+      }
     }
     return ok(userMap, o);
   } catch (e) {
