@@ -20,7 +20,7 @@ export function preflight() {
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
     }
   });
@@ -138,4 +138,77 @@ export async function assignAnonEmoji(env, userId) {
   await env.DB.prepare('UPDATE users SET anon_emoji = ? WHERE user_id = ? AND anon_emoji IS NULL').bind(pick, userId).run();
   const after = await env.DB.prepare('SELECT anon_emoji FROM users WHERE user_id = ?').bind(userId).first();
   return (after && after.anon_emoji) || pick;
+}
+
+// ═══════════════════════════════════════════════════════════
+// 🔐 ยืนยันตัวตนด้วย LINE
+//   1) หน้าเว็บส่ง LIFF access token มาที่ /auth-login
+//   2) เซิร์ฟเวอร์ถาม LINE ว่า token นี้เป็นของใคร (ตรวจว่าออกให้ช่อง LINE ของเราจริง)
+//   3) ออก "บัตรผ่าน" (session) ที่เซ็นด้วย HMAC อายุ 6 ชม. ให้หน้าเว็บส่งมาใน header Authorization
+//   4) ทุก API ใช้ userId จากบัตรผ่านเท่านั้น — ไม่เชื่อ userId ที่หน้าเว็บส่งมาเองอีกต่อไป
+// ตั้ง AUTH_ENFORCE=0 ใน env เพื่อกลับไปโหมดเดิม (เชื่อ userId จากหน้าเว็บ) กรณีฉุกเฉิน
+// ═══════════════════════════════════════════════════════════
+const te = new TextEncoder();
+const b64uBytes = (bytes) => {
+  let s = '';
+  for (const c of bytes) s += String.fromCharCode(c);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const fromB64u = (str) => {
+  let s = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+};
+
+async function sessionKey(env) {
+  const secret = env.SESSION_SECRET || env.SELFBOT_SECRET;
+  if (!secret) throw new Error('ยังไม่ได้ตั้งค่า SESSION_SECRET หรือ SELFBOT_SECRET');
+  return crypto.subtle.importKey('raw', te.encode('session-v1:' + secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+export async function issueSession(env, userId, ttlSec = 6 * 3600) {
+  const payload = b64uBytes(te.encode(JSON.stringify({ u: userId, exp: Math.floor(Date.now() / 1000) + ttlSec })));
+  const sig = await crypto.subtle.sign('HMAC', await sessionKey(env), te.encode(payload));
+  return payload + '.' + b64uBytes(new Uint8Array(sig));
+}
+
+// อ่านบัตรผ่านจาก header → userId (หรือ null ถ้าไม่มี/ปลอม/หมดอายุ)
+export async function readSession(request, env) {
+  const m = (request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  const [payload, sig] = m[1].split('.');
+  if (!payload || !sig) return null;
+  try {
+    const good = await crypto.subtle.verify('HMAC', await sessionKey(env), fromB64u(sig), te.encode(payload));
+    if (!good) return null;
+    const data = JSON.parse(new TextDecoder().decode(fromB64u(payload)));
+    if (!data.u || !(data.exp > Date.now() / 1000)) return null;
+    return data.u;
+  } catch (e) {
+    return null;
+  }
+}
+
+export const authEnforced = (env) => String(env.AUTH_ENFORCE == null ? '1' : env.AUTH_ENFORCE) !== '0';
+
+// userId ที่เชื่อถือได้ของคำขอนี้: ใช้จากบัตรผ่านเสมอ · โหมดเดิม (AUTH_ENFORCE=0) ถึงยอมรับ userId ที่หน้าเว็บส่งมา
+export async function authUser(request, env, claimedUserId = null) {
+  const sid = await readSession(request, env);
+  if (sid) return sid;
+  if (!authEnforced(env)) return claimedUserId || null;
+  return null;
+}
+
+export const unauthorized = (origin) => err('กรุณาเข้าสู่ระบบด้วย LINE ใหม่อีกครั้ง', 401, origin);
+
+// เปรียบเทียบ secret ของ selfbot — ปฏิเสธเสมอถ้าฝั่งเซิร์ฟเวอร์ยังไม่ได้ตั้งค่า secret
+export const secretOk = (env, s) => !!env.SELFBOT_SECRET && typeof s === 'string' && s === env.SELFBOT_SECRET;
+
+export const isAdminId = (env, userId) => !!userId && [env.ADMIN_USER_ID, env.SELFBOT_MID].filter(Boolean).includes(userId);
+
+// รหัสแทนผู้ใช้ที่ย้อนกลับเป็น LINE userId ไม่ได้ — ใช้ในหน้า history สาธารณะ (นับจำนวนคนที่ไม่ซ้ำ)
+export async function opaqueUserId(env, userId) {
+  const d = await crypto.subtle.digest('SHA-256', te.encode('uid:' + (env.SELFBOT_SECRET || '') + ':' + userId));
+  return Array.from(new Uint8Array(d)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
