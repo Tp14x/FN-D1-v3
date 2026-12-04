@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, authUser, unauthorized } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -7,7 +7,8 @@ export async function onRequestGet(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const url = new URL(request.url);
-    const requestingUserId = url.searchParams.get('userId');
+    const requestingUserId = await authUser(request, env, url.searchParams.get('userId'));
+    if (!requestingUserId) return unauthorized(o);
 
     // ถ้า Admin เข้าครั้งแรก → สร้าง record อัตโนมัติ
     if (requestingUserId && requestingUserId === env.ADMIN_USER_ID) {
