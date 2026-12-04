@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight, isOutstationMode } from './_shared.js';
+import { cors, ok, err, preflight, isOutstationMode, getNotifyMode, secretOk } from './_shared.js';
 export async function onRequestOptions() { return preflight(); }
 /**
  * GET /get-car-status?secret=...
@@ -13,7 +13,7 @@ export async function onRequestGet(context) {
   try {
     const url = new URL(request.url);
     const secret = url.searchParams.get('secret');
-    if (secret !== env.SELFBOT_SECRET) return err('Unauthorized', 403, o);
+    if (!secretOk(env, secret)) return err('Unauthorized', 403, o);
     const { results } = await env.DB.prepare(`
       SELECT r.id, r.user_id, r.name, r.phone, r.car, r.mileage, r.reason, r.timestamp,
              u.department, u.status as user_status,
@@ -24,6 +24,7 @@ export async function onRequestGet(context) {
       ORDER BY r.timestamp ASC
     `).all();
     const outstation = await isOutstationMode(env);
+    const notifyMode = await getNotifyMode(env);
     const active = [];
     const overdue = [];
     for (const rec of results) {
@@ -36,7 +37,8 @@ export async function onRequestGet(context) {
         active.push({ ...rec, hoursElapsed });
       }
     }
-    return ok({ active, overdue, outstation_mode: outstation }, o);
+    // automation_paused: ให้ selfbot งดเตือน/บล็อก (โหมดต่างจังหวัด หรือเปลี่ยนไปใช้ ShareTargetPicker)
+    return ok({ active, overdue, outstation_mode: outstation, notify_mode: notifyMode, automation_paused: outstation || notifyMode === 'picker' }, o);
   } catch (e) {
     return err(e.message, 500, o);
   }
