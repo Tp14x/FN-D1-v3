@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, secretOk } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -15,7 +15,7 @@ export async function onRequestPost(context) {
     const { name, secret } = await request.json();
 
     // ตรวจสอบ secret
-    if (secret !== env.SELFBOT_SECRET) return err('Unauthorized', 403, o);
+    if (!secretOk(env, secret)) return err('Unauthorized', 403, o);
     if (!name) return err('Missing name', 400, o);
 
     // ค้นหาผู้ใช้จากชื่อ (LIKE)
