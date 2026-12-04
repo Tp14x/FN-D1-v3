@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji } from './_shared.js';
+import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji, authUser, secretOk, isAdminId } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -7,11 +7,11 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const body = await request.json();
-    const { action, requestingUserId, secret } = body;
+    const { action, requestingUserId: claimedId, secret } = body;
 
-    // ✅ แก้ไข: รองรับทั้ง secret และ requestingUserId
-    const isAuthorized = (secret === env.SELFBOT_SECRET) || 
-                         [env.ADMIN_USER_ID, env.SELFBOT_MID].filter(Boolean).includes(requestingUserId);
+    // userId ของผู้สั่ง มาจากบัตรผ่านที่ยืนยันกับ LINE แล้วเท่านั้น (หรือ secret ของ selfbot)
+    const requestingUserId = await authUser(request, env, claimedId);
+    const isAuthorized = secretOk(env, secret) || isAdminId(env, requestingUserId);
     
     if (!isAuthorized) {
       return err('Unauthorized', 403, o);
@@ -63,7 +63,7 @@ export async function onRequestPost(context) {
 
       // แจ้งเตือนเข้ากลุ่ม LINE เมื่อสถานะเปลี่ยน (เฉพาะสั่งจากหน้าเว็บ admin;
       // ถ้าสั่งจากไลน์ผ่าน selfbot ด้วย secret → selfbot ส่งประกาศเองอยู่แล้ว จึงไม่ส่งซ้ำ)
-      const fromSelfbot = secret === env.SELFBOT_SECRET;
+      const fromSelfbot = secretOk(env, secret);
       if (on !== was && !fromSelfbot && env.SELFBOT_WEBHOOK_URL && !(await isPickerMode(env))) {
         let adminName = 'ผู้ดูแลระบบ';
         try {
