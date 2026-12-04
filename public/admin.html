@@ -90,6 +90,41 @@ thead{display:none}table,tbody,tr,td{display:block}.tw{margin:0;padding:0;overfl
 .sw{position:relative;width:54px;height:30px;border-radius:999px;background:#CBD5E1;border:0;cursor:pointer;transition:background .25s;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(15,27,45,.3);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}.sw.on{background:var(--am)}.sw.on::after{transform:translateX(24px)}.sw:disabled{opacity:.6;cursor:wait}
 .os.ns.on{border-color:#BFD2FF;background:linear-gradient(135deg,#EEF4FF,#fff)}.sw.nsx.on{background:#1D4ED8}
 .adv{margin:0 0 14px}.adv>summary{cursor:pointer;font-weight:600;color:var(--mut);padding:8px 4px;list-style:none;user-select:none}.adv>summary::-webkit-details-marker{display:none}.adv>summary::before{content:"▸ "}.adv[open]>summary::before{content:"▾ "}.adv .os{margin:6px 0 0}#advs{font-weight:500;margin-left:8px;font-size:12.5px;color:#1D4ED8}
+
+/* ── skin v2: Fleet control room ── */
+:root{--side:#0B1830;--glow:#38BDF8;--rad:18px}
+body{background:#EDF0F6}
+#app .side{background:linear-gradient(185deg,#0B1830 0%,#112847 100%);color:#C5D2E6;border-right:0}
+#app .side .brand b{color:#fff;font-family:'Prompt','Anuphan',sans-serif;font-weight:600}
+#app .side .brand span{color:#8CA3C4}
+#app .side .logo{background:linear-gradient(140deg,#38BDF8,#1D4ED8);box-shadow:0 10px 24px -6px rgba(56,189,248,.55)}
+#app .nav .nv{color:#B4C3DA;border-radius:14px;transition:background .18s,color .18s}
+#app .nav .nv:hover{background:rgba(255,255,255,.08);color:#fff}
+#app .nav .nv.on{background:linear-gradient(90deg,rgba(56,189,248,.26),rgba(56,189,248,.05));color:#fff;box-shadow:inset 3px 0 0 var(--glow)}
+#app .me{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff}
+#app .me span{color:#8CA3C4}
+.top h1{font-family:'Prompt','Anuphan',sans-serif;font-weight:600;font-size:28px;letter-spacing:-.3px}
+.card{border:1px solid #E1E8F2;border-radius:var(--rad);box-shadow:0 1px 2px rgba(15,27,45,.04),0 14px 28px -18px rgba(15,27,45,.22)}
+.kpi{position:relative;overflow:hidden;padding-top:22px}
+.kpi::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--k,#1D4ED8)}
+.kpi:nth-child(1){--k:#1D4ED8}.kpi:nth-child(2){--k:#D98A00}.kpi:nth-child(3){--k:#C23B22}.kpi:nth-child(4){--k:#6D3FD1}
+.kpi .ic{width:54px;height:54px;border-radius:16px;font-size:26px}
+.kpi .n{font-family:'Prompt','Anuphan',sans-serif;font-size:36px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.kpi .l{font-size:13.5px;color:#52627A}
+.os{border-left:5px solid #CBD5E1;transition:border-color .2s}
+.os.on{border-left-color:#F59E0B}.os.ns.on{border-left-color:#1D4ED8}
+.sw{width:60px;height:34px}.sw::after{width:28px;height:28px}.sw.on::after{transform:translateX(26px)}
+.tw{border:1px solid #E1E8F2;border-radius:16px;background:#fff}
+table thead th{background:#F5F8FC;color:#52627A;font-weight:600;font-size:13px}
+table tbody tr{transition:background .12s}table tbody tr:hover{background:#F6F9FF}
+.chip{border-radius:999px;font-weight:600}
+.b.p{background:linear-gradient(140deg,#2563EB,#1D4ED8);box-shadow:0 8px 18px -8px rgba(29,78,216,.7)}
+.b{border-radius:12px}
+#login{background:radial-gradient(900px 480px at 78% 12%,rgba(56,189,248,.25),transparent 60%),radial-gradient(700px 420px at 12% 90%,rgba(109,63,209,.22),transparent 60%),#0B1830}
+#login .lg{background:#fff;border:0;border-radius:26px;box-shadow:0 40px 90px -20px rgba(0,0,0,.6);padding:34px 30px}
+#login .lg h1{font-family:'Prompt','Anuphan',sans-serif;font-weight:600}
+:focus-visible{outline:3px solid rgba(56,189,248,.75);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
