@@ -1,4 +1,4 @@
-import { ok, err, preflight } from './_shared.js';
+import { ok, err, preflight, secretOk } from './_shared.js';
 export async function onRequestOptions() { return preflight(); }
 
 export async function onRequestGet(context) {
@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
     const url = new URL(request.url);
     const secret = url.searchParams.get('secret');
     const period = url.searchParams.get('period'); // 'weekly' | 'monthly'
-    if (secret !== env.SELFBOT_SECRET) return err('Unauthorized', 403, o);
+    if (!secretOk(env, secret)) return err('Unauthorized', 403, o);
 
     let dateFilter = '';
     if (period === 'daily') {
