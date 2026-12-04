@@ -152,27 +152,28 @@ FN-D1-v3/
 
 ## 🔌 API Endpoints
 
-**สัญลักษณ์การยืนยันตัวตน:** 🌐 เปิดสาธารณะ · 🔑 ต้องมี `secret` (SELFBOT_SECRET) · 👑 Admin (`requestingUserId` หรือ `secret`)
+**สัญลักษณ์การยืนยันตัวตน:** 🌐 เปิดสาธารณะ · 🔐 ต้องล็อกอินด้วย LINE (ส่งบัตรผ่านใน header `Authorization`) · 🔑 ต้องมี `secret` (SELFBOT_SECRET) · 👑 Admin (ล็อกอิน LINE ด้วยบัญชี admin หรือ `secret`)
 
 | Method | Path | Auth | หน้าที่ |
 |---|---|:-:|---|
-| GET | `/get-user?userId=` | 🌐 | ข้อมูล **เฉพาะผู้ใช้ที่ระบุ** (ไม่ส่งข้อมูลคนอื่น) รวม `leftAt` · Admin เข้าครั้งแรกจะถูกสร้างอัตโนมัติ |
-| POST | `/user-request` | 🌐 | `check` ตรวจคำขอที่รออยู่ · `submit` ส่งคำขอสมัคร (**ต้องส่ง `consent`**) |
-| POST | `/update-user` | 🌐 | อัปเดตรูปโปรไฟล์ |
-| POST | `/log-login` | 🌐 | บันทึกเวลาเข้าใช้ล่าสุด |
-| POST | `/upload-photo` | 🌐 | อัปโหลดรูปเลขไมล์ไป R2 (JPG/PNG/GIF/WEBP, ≤10MB) |
+| POST | `/auth-login` | 🌐 | แลก LIFF access token เป็นบัตรผ่าน (ยืนยันกับ LINE แล้วออกบัตรอายุ 6 ชม.) |
+| GET | `/get-user?userId=` | 🔐 | ข้อมูล **เฉพาะผู้ใช้ที่ระบุ** (ไม่ส่งข้อมูลคนอื่น) รวม `leftAt` · Admin เข้าครั้งแรกจะถูกสร้างอัตโนมัติ |
+| POST | `/user-request` | 🔐 | `check` ตรวจคำขอที่รออยู่ · `submit` ส่งคำขอสมัคร (**ต้องส่ง `consent`**) |
+| POST | `/update-user` | 🔐 | อัปเดตรูปโปรไฟล์ |
+| POST | `/log-login` | 🔐 | บันทึกเวลาเข้าใช้ล่าสุด |
+| POST | `/upload-photo` | 🔐 | อัปโหลดรูปเลขไมล์ไป R2 (JPG/PNG/GIF/WEBP, ≤10MB) |
 | GET | `/get-photo?key=` | 🌐 | ดึงรูปจาก R2 |
-| POST | `/save-record` | 🌐 | บันทึกการใช้รถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
-| POST | `/update-return-status` | 🌐 | คืนรถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
-| GET | `/get-pending-record?userId=` | 🌐 | รายการที่ยังไม่คืน + `outstation` + `notify_mode` |
-| GET | `/get-records` | 🌐 | ประวัติ (`userId`, `status`, `limit`, `offset`) · ผู้ที่ออกแล้วครบ 15 วันจะได้ `avatarEmoji` และเบอร์ที่ถูกเบลอ |
+| POST | `/save-record` | 🔐 | บันทึกการใช้รถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
+| POST | `/update-return-status` | 🔐 | คืนรถ (ปฏิเสธถ้าผู้ใช้ถูกบล็อก) |
+| GET | `/get-pending-record?userId=` | 🔐 | รายการที่ยังไม่คืน + `outstation` + `notify_mode` |
+| GET | `/get-records` | 🌐 | ประวัติ (`userId`, `status`, `limit`, `offset`) · `userId` ในผลลัพธ์เป็นรหัสแทนที่ย้อนกลับไม่ได้ · ผู้ที่ออกแล้วครบ 15 วันจะได้ `avatarEmoji` และเบอร์ที่ถูกเบลอ |
 | POST | `/admin-action` | 👑 | `load` `approve` `reject` `save` `toggle` `records` `force-return` `delete-record` `edit-record` `proxy-save-record` `proxy-return` `get-active-records` `reset-liff` `unblock` `get-outstation` `set-outstation` `get-notify-mode` `set-notify-mode` |
 | GET | `/get-car-status?secret=` | 🔑 | รถที่ใช้อยู่ (`active`, `overdue`, `outstation_mode`, `notify_mode`, `automation_paused`) |
 | POST | `/block-user` | 🔑 | บล็อกผู้ใช้ (ถูกข้ามเมื่อเปิดโหมดต่างจังหวัด) |
 | POST | `/unblock-user` | 🔑 | ปลดบล็อกตามชื่อ |
 | GET | `/get-blocked?secret=` | 🔑 | รายชื่อผู้ใช้ที่ถูกบล็อก |
 | GET | `/get-report?period=&secret=` | 🔑 | รายงาน `daily` / `weekly` / `monthly` |
-| POST | `/notify-line` | 🔑 | ส่งแจ้งเตือนผ่าน selfbot |
+| POST | `/notify-line` | 🔑 / 👑 | ส่งแจ้งเตือนผ่าน selfbot |
 
 ---
 
@@ -370,6 +371,42 @@ flowchart TD
 
 ---
 
+## 🔐 การยืนยันตัวตน (LINE Login)
+
+เดิมระบบเชื่อ `userId` ที่หน้าเว็บส่งมา ใครรู้ LINE userId ของคนอื่น (หรือของ admin) ก็ปลอมตัวได้ ตอนนี้เซิร์ฟเวอร์ยืนยันกับ LINE เอง:
+
+```mermaid
+sequenceDiagram
+    participant W as หน้าเว็บ (LIFF)
+    participant S as /auth-login
+    participant L as LINE API
+    participant A as API อื่นๆ
+    W->>S: LIFF access token
+    S->>L: ตรวจ token (ออกให้ช่องเราจริง? หมดอายุหรือยัง?)
+    L-->>S: client_id, expires_in
+    S->>L: ขอโปรไฟล์ด้วย token
+    L-->>S: userId จริง
+    S-->>W: บัตรผ่าน (เซ็น HMAC อายุ 6 ชม.)
+    W->>A: คำสั่งต่างๆ + Authorization: Bearer บัตรผ่าน
+    A-->>W: ใช้ userId จากบัตรผ่านเท่านั้น
+```
+
+- **ผู้ใช้ทั่วไป:** เปิดผ่านแอป LINE เหมือนเดิม ไม่ต้องทำอะไรเพิ่ม (ระบบล็อกอินให้อัตโนมัติ)
+- **Admin (`/admin`):** เปลี่ยนจากการพิมพ์ LINE User ID เป็นปุ่ม **"เข้าสู่ระบบด้วย LINE"** ต้องใช้บัญชี LINE ที่ตรงกับ `ADMIN_USER_ID` (หรือ `SELFBOT_MID`) เท่านั้น
+- **Selfbot:** ไม่เปลี่ยน ยังใช้ `SELFBOT_SECRET` ตามเดิม
+- บัตรผ่านหมดอายุเองใน 6 ชม. หน้าเว็บขอใหม่ให้อัตโนมัติ
+- `/get-records` (หน้า history สาธารณะ) ไม่ส่ง LINE userId จริงอีก ใช้รหัสแทนที่ย้อนกลับไม่ได้
+- `/notify-line` ต้องเป็น Admin หรือมี secret (เดิมเปิดให้ใครก็ได้สั่งบอทโพสต์เข้ากลุ่ม) และ `/update-user` GET ไม่คืนข้อมูลผู้ใช้อีก
+
+**ตั้งค่าที่ต้องมี**
+1. `LINE_CHANNEL_ID` = ตัวเลขหน้า `-` ของ LIFF ID (ตอนนี้ `2007130450` ตั้งไว้ใน `wrangler.toml` แล้ว) ถ้าไม่ตั้ง ทุกคนล็อกอินไม่ได้
+2. LIFF **Endpoint URL** ต้องครอบคลุมหน้า `/admin` เช่นตั้งเป็นโดเมนหลัก `https://fn-car.pages.dev/` ไม่งั้นปุ่มล็อกอินของ admin จะใช้ไม่ได้
+3. ฉุกเฉิน: ถ้าล็อกอินพังทั้งระบบ ตั้ง `AUTH_ENFORCE=0` ใน env เพื่อกลับไปโหมดเดิมชั่วคราว (แล้วรีบแก้สาเหตุ)
+
+**ยังไม่ได้ทำ (ตั้งใจเว้นไว้):** `/update-return-status` ยังให้คืนรถตามทะเบียนได้แม้ไม่ใช่รถของตัวเอง (เหมือนเดิม เผื่อกรณีส่งรถต่อกัน) และสิทธิ์ admin ยังกำหนดจาก `ADMIN_USER_ID`/`SELFBOT_MID` เท่านั้น ไม่ได้อ่านจาก role ในฐานข้อมูล
+
+---
+
 ## 👤 สถานะบัญชีผู้ใช้ (เข้าใจง่ายๆ)
 
 ในหน้าแก้ไขผู้ใช้ตั้งค่าได้ 2 ช่อง: **สิทธิ์การใช้งาน** (ผู้ใช้ทั่วไป / แอดมิน) และ **สถานะบัญชี**
@@ -470,7 +507,10 @@ npx wrangler d1 execute car-tracker-db --remote --command="ALTER TABLE records A
 | `SELFBOT_MID` | wrangler.toml / Pages env | MID ของบัญชี selfbot (ได้สิทธิ์ admin-action) |
 | `ALLOWED_ORIGIN` | wrangler.toml / Pages env | โดเมนเว็บที่อนุญาต CORS |
 | `SELFBOT_WEBHOOK_URL` | wrangler.toml / Pages env | URL ของ selfbot ต่อท้ายด้วย `/webhook` |
-| `SELFBOT_SECRET` | **Pages env แบบ Secret** | รหัสยืนยันระหว่างเว็บกับ selfbot ต้องตรงกับ `fn.py` |
+| `SELFBOT_SECRET` | **Pages env แบบ Secret** | รหัสยืนยันระหว่างเว็บกับ selfbot ต้องตรงกับ `fn.py` (ใช้เป็นกุญแจเซ็นบัตรผ่านด้วย ถ้าไม่ตั้ง `SESSION_SECRET`) |
+| `LINE_CHANNEL_ID` | wrangler.toml / Pages env | Channel ID ของช่อง LINE ที่มี LIFF (ตัวเลขหน้า `-` ของ LIFF ID) ใช้ตรวจการล็อกอิน **จำเป็น** |
+| `SESSION_SECRET` | Pages env แบบ Secret (ไม่บังคับ) | กุญแจเซ็นบัตรผ่านแยกต่างหาก ถ้าไม่ตั้งใช้ `SELFBOT_SECRET` |
+| `AUTH_ENFORCE` | Pages env (ไม่บังคับ) | ตั้งเป็น `0` เพื่อกลับไปโหมดเดิมชั่วคราวกรณีฉุกเฉิน (เชื่อ userId จากหน้าเว็บ) · ค่าปกติไม่ต้องตั้ง |
 | `DB` / `PHOTOS` | Bindings | D1 และ R2 |
 
 ฝั่ง selfbot (`fn.py`): `WEB_BASE_URL`, `SELFBOT_SECRET`, `LINE_GROUP_ID`, `LIFF_ID`, `admid` (รายชื่อ admin ที่สั่งคำสั่งได้), `WEBHOOK_PORT`
@@ -496,6 +536,8 @@ npx wrangler d1 execute car-tracker-db --remote --command="ALTER TABLE records A
 | ไม่เห็นแถบ/สวิตช์โหมดต่างจังหวัด | deploy ไม่ครบทุกไฟล์ | deploy ทั้งโปรเจกต์ใหม่ |
 | `!outstation` ตอบ "ตั้งค่าไม่สำเร็จ" | เว็บยังไม่ได้ deploy เวอร์ชันที่มี endpoint นี้ | deploy เว็บก่อน |
 | ไม่มีหน้าต่างเลือกกลุ่มตอนบันทึก/คืนรถ (โหมดแชร์) | ยังไม่ได้เปิด Share Target Picker ใน LIFF Console · เปิดนอกแอป LINE · LINE เวอร์ชันเก่า | เปิดตามหัวข้อ ShareTargetPicker แล้วเปิดผ่านแอป LINE (ระบบยังบันทึกให้ตามปกติแม้แชร์ไม่ได้) |
+| เปิดระบบแล้วขึ้น "ยืนยันตัวตนไม่สำเร็จ" / ทุกคำสั่งตอบ 401 | ยังไม่ได้ตั้ง `LINE_CHANNEL_ID` · เปิดนอก LINE · token หมดอายุ | ตั้ง `LINE_CHANNEL_ID` ให้ตรงกับช่อง LIFF · ปิดแล้วเปิดผ่านแอป LINE ใหม่ · ฉุกเฉินตั้ง `AUTH_ENFORCE=0` |
+| ปุ่ม "เข้าสู่ระบบด้วย LINE" ของ admin ใช้ไม่ได้ / ขึ้น 403 | LIFF Endpoint URL ไม่ครอบคลุม `/admin` · บัญชี LINE ไม่ตรง `ADMIN_USER_ID` | ตั้ง Endpoint URL เป็นโดเมนหลัก · ล็อกอินด้วยบัญชีแอดมินที่ถูกต้อง |
 | สมัครไม่ได้ ขึ้นให้ยินยอม | ยังไม่ติ๊กช่องยินยอม PDPA | ติ๊กช่องยินยอมแล้วส่งใหม่ |
 
 ---
@@ -505,6 +547,7 @@ npx wrangler d1 execute car-tracker-db --remote --command="ALTER TABLE records A
 | เวอร์ชัน | สิ่งที่เปลี่ยน |
 |---|---|
 | **v3.5** | สวิตช์ใน admin สลับช่องทางแจ้งเตือนเป็น **ShareTargetPicker** (ไม่ต้องใช้ VPS) · บังคับกติกา 24 ชม. ฝั่งเว็บเมื่อไม่มี selfbot |
+| **v3.8** | **ยืนยันตัวตนด้วย LINE ฝั่งเซิร์ฟเวอร์** (บัตรผ่าน) · admin ล็อกอินด้วย LINE แทนการพิมพ์ userId · `/notify-line` ต้องมีสิทธิ์ · `/get-records` ไม่ส่ง userId จริง · แก้ช่องโหว่ secret ว่าง |
 | **v3.7** | รวมช่องสถานะในหน้าแก้ไขผู้ใช้เหลือ "สิทธิ์ + สถานะบัญชี" · ป้ายสถานะภาษาไทย · พับ ShareTargetPicker ไว้ในตั้งค่าขั้นสูง · หน้าข้อความเฉพาะของผู้ที่ออกแล้ว/ถูกบล็อก · `get-user` ส่งเฉพาะผู้ใช้ที่ขอ |
 | **v3.6** | ระบุวันที่ลาออก/ฝึกงานจบ → ครบ 15 วันปกปิดรูป (อีโมจิสุ่มไม่ซ้ำ) และเบอร์โทรในหน้าประวัติ |
 | **v3.4** | เพิ่มข้อกำหนดและการยินยอม PDPA ตอนสมัคร · หน้า `/privacy` · บันทึกหลักฐานยินยอม |
