@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="https://static.line-scdn.net/liff/edge/versions/2.31.2/sdk.js"></script>
 <meta name="robots" content="noindex">
 <title>Admin — ระบบบันทึกการใช้รถ</title>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Prompt:wght@500;600&display=swap" rel="stylesheet">
@@ -93,10 +94,7 @@ thead{display:none}table,tbody,tr,td{display:block}.tw{margin:0;padding:0;overfl
 </head>
 <body>
 <div id="toast" role="status"></div>
-<section id="login"><form class="lg" id="lgf"><span class="logo">🚗</span><div><h1 style="font-size:24px">Admin Panel</h1><p class="mut">ระบบบันทึกการใช้รถ · สำหรับผู้ดูแลระบบ</p></div>
-<div><label for="aid">LINE User ID ของผู้ดูแล</label><input id="aid" autocomplete="off" placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" spellcheck="false"><div class="err" id="lge"></div></div>
-<label style="display:flex;gap:8px;align-items:center;margin:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="rem" style="width:18px;height:18px;margin:0"> จดจำ ID บนเครื่องนี้</label>
-<button class="b p" type="submit" style="height:48px;justify-content:center">เข้าสู่ระบบ</button></form></section>
+<section id="login"><div class="lg" id="lgf"><span class="logo">🚗</span><div><h1 style="font-size:24px">Admin Panel</h1><p class="mut">ระบบบันทึกการใช้รถ · สำหรับผู้ดูแลระบบ</p></div><div class="err" id="lge"></div><button class="b p" id="lgb" type="button" style="height:48px;justify-content:center">เข้าสู่ระบบด้วย LINE</button></div></section>
 
 <div id="app">
 <aside class="side"><div class="brand"><span class="logo">🚗</span><div><b>Fleet Admin</b><span>ระบบบันทึกการใช้รถ</span></div></div>
@@ -143,15 +141,19 @@ const done=r=>r.return_status==='returned';
 const col=n=>(CARS.find(c=>c[0]===n)||[0,0,'🚗','#52627A']);
 const fd=s=>s?new Date(s).toLocaleString('th-TH',{day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 let tt;function toast(m,k){const t=$('toast');t.textContent=m;t.className='on '+(k||'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3000)}
-async function api(action,x){const r=await fetch('/admin-action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,requestingUserId:A,...x})});if(r.status===403)throw new Error('403');const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'เกิดข้อผิดพลาด');return d}
+/* เข้าสู่ระบบด้วย LINE: เซิร์ฟเวอร์ยืนยันตัวตนกับ LINE แล้วออกบัตรผ่านให้ (ไม่ใช้การพิมพ์ userId เองอีก) */
+let SES=null;const ADMIN_LIFF='2007130450-YVNvyNbL';
+async function aLogin(){await liff.init({liffId:ADMIN_LIFF});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return false}const r=await fetch('/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:liff.getAccessToken()})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.token)throw new Error(d.error||'เข้าสู่ระบบไม่สำเร็จ');SES=d.token;A=d.userId;return true}
+async function afetch(u,o){o=o||{};const run=()=>{const h=Object.assign({},o.headers);if(SES)h.Authorization='Bearer '+SES;return fetch(u,Object.assign({},o,{headers:h}))};let r=await run();if(r.status===401){try{if(await aLogin())r=await run()}catch{}}return r}
+async function api(action,x){const r=await afetch('/admin-action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});if(r.status===403||r.status===401)throw new Error('403');const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'เกิดข้อผิดพลาด');return d}
 function av(url,n,cls){const s=document.createElement('span');s.className='av '+(cls||'');if(url){const i=new Image();i.src=url;i.alt='';i.referrerPolicy='no-referrer';i.onerror=()=>{s.textContent=(n||'?').charAt(0)};s.appendChild(i)}else s.textContent=(n||'?').charAt(0);return s.outerHTML}
 function openM(id){$(id).classList.add('on')}function closeM(){document.querySelectorAll('.ov.on').forEach(o=>o.classList.remove('on'))}
 function ask(o,fn){$('ci').textContent=o.i||'⚠️';$('ct').textContent=o.t||'ยืนยัน';$('cm').innerHTML=o.m;const b=$('cok');b.className='b '+(o.c||'p');b.textContent=o.ok||'ยืนยัน';pendingFn=fn;openM('m-cf')}
 $('cok').onclick=async()=>{const f=pendingFn;closeM();if(f)await f()};
 
 /* login / load */
-$('lgf').onsubmit=e=>{e.preventDefault();const id=$('aid').value.trim();if(!id){$('lge').textContent='กรุณากรอก LINE User ID';return}A=id;$('lge').textContent='';try{$('rem').checked?localStorage.setItem('admin_id',id):localStorage.removeItem('admin_id')}catch{}load(true)};
-try{const s=localStorage.getItem('admin_id');if(s){$('aid').value=s;$('rem').checked=true}}catch{}
+$('lgb').onclick=async()=>{$('lge').textContent='';try{if(await aLogin())load(true)}catch(e){$('lge').textContent=e.message}};
+(async()=>{try{await liff.init({liffId:ADMIN_LIFF});if(liff.isLoggedIn())$('lgb').click()}catch(e){$('lge').textContent='เปิดระบบ LINE Login ไม่สำเร็จ: '+e.message}})();
 async function load(first){try{const[m,r]=await Promise.all([api('load'),api('records')]);D.users=m.userMap||{};D.requests=m.requests||[];D.stats=m.stats||{};D.records=r.records||[];D.os=!!m.outstation;D.ns=m.notifyMode==='picker';
 const me=D.users[A];$('mn').textContent=me?.name||'Administrator';$('mi').textContent=A.slice(0,16)+'…';$('mav').innerHTML=av(me?.picture_url,me?.name||'A').replace(/^<span[^>]*>|<\/span>$/g,'');
 if(first){$('login').style.display='none';$('app').style.display='block'}renderAll()}
@@ -242,7 +244,7 @@ function pa(){const l=D.records.filter(r=>!done(r));$('px').innerHTML=l.length?l
 function proxy(){const uid=$('xu').value,car=$('xc').value,mi=$('xm').value.trim(),rs=$('xr').value.trim();
 if(!uid)return toast('กรุณาเลือกพนักงาน','bad');if(!car)return toast('กรุณาเลือกรถ','bad');if(!mi)return toast('กรุณากรอกเลขไมล์','bad');if(!rs)return toast('กรุณากรอกสาเหตุ','bad');
 ask({i:'🧾',t:'ยืนยันบันทึกแทน',m:'บันทึกการยืมรถ <b>'+esc(car)+'</b><br>แทน <b>'+esc(D.users[uid]?.name||uid)+'</b>'+(proxyFile?'<br><span class="sm">แนบรูปเลขไมล์แล้ว</span>':'<br><span class="sm" style="color:var(--am)">ยังไม่ได้แนบรูปเลขไมล์</span>')},async()=>{
-try{let pk=null;if(proxyFile){const f=new FormData();f.append('photo',proxyFile);let u=null;try{u=await fetch('/upload-photo',{method:'POST',body:f}).then(r=>r.json())}catch{}if(!u||!u.success){toast('อัปโหลดรูปไม่สำเร็จ','bad');return}pk=u.key}
+try{let pk=null;if(proxyFile){const f=new FormData();f.append('photo',proxyFile);let u=null;try{u=await afetch('/upload-photo',{method:'POST',body:f}).then(r=>r.json())}catch{}if(!u||!u.success){toast('อัปโหลดรูปไม่สำเร็จ','bad');return}pk=u.key}
 const d=await api('proxy-save-record',{targetUserId:uid,car,mileage:mi,reason:rs,totalDistance:$('xd').value||'0',photoKey:pk});if(d.success){toast('บันทึกแทนสำเร็จ','ok');['xu','xc','xm','xr','xd','xp'].forEach(i=>$(i).value='');proxyFile=null;$('xpl').classList.remove('has');$('xpt').textContent='เลือกรูป (JPG, PNG, WEBP ไม่เกิน 10MB)';$('xi').textContent='';load()}}catch(e){toast(e.message,'bad')}})}
 function proxyRet(id,n){ask({i:'🔑',t:'คืนรถแทน',m:'คืนรถของ <b>'+esc(n||'—')+'</b> ?',ok:'คืนรถ'},async()=>{try{const d=await api('proxy-return',{recordId:id});if(d.success){toast('คืนรถแล้ว','ok');load()}}catch(e){toast(e.message,'bad')}})}
 
@@ -250,7 +252,7 @@ function proxyRet(id,n){ask({i:'🔑',t:'คืนรถแทน',m:'คืน�
 document.addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(p){go(p.dataset.p);return}
 const pg=e.target.closest('[data-pg]');if(pg){rpg=+pg.dataset.pg;recs();return}
 const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id,n=b.dataset.n;
-({logout:()=>{A='';$('app').style.display='none';$('login').style.display='flex'},refresh:()=>{load();toast('รีเฟรชแล้ว')},csv,rst:()=>{['qs','qt','qc','qd'].forEach(i=>$(i).value='');recFilter()},x:closeM,
+({logout:()=>{A='';SES=null;try{liff.logout()}catch{}$('app').style.display='none';$('login').style.display='flex'},refresh:()=>{load();toast('รีเฟรชแล้ว')},csv,rst:()=>{['qs','qt','qc','qd'].forEach(i=>$(i).value='');recFilter()},x:closeM,
 ap:()=>approve(id),rj:()=>reject(id),eu:()=>editUser(id),'save-user':saveUser,tg:()=>toggleU(id),ub:()=>unblock(id),rl:()=>resetLiff(id),er:()=>editRec(id),'save-rec':saveRec,fr:()=>forceRet(id,n),dr:()=>delRec(id,n),ph:()=>photo(id),proxy,os:osToggle,ns:nsToggle,pa:()=>{pa();toast('รีเฟรชแล้ว')},pr:()=>proxyRet(id,n)})[b.dataset.a]?.()});
 document.querySelectorAll('.ov').forEach(o=>o.addEventListener('mousedown',e=>{if(e.target===o)closeM()}));addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 $('rf').onchange=reqs;let db;['us','ur'].forEach(i=>$(i).addEventListener('input',()=>{clearTimeout(db);db=setTimeout(users,180)}));['qs'].forEach(i=>$(i).addEventListener('input',()=>{clearTimeout(db);db=setTimeout(recFilter,200)}));['qt','qc','qd'].forEach(i=>$(i).addEventListener('change',recFilter));
