@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, authUser, secretOk, isAdminId } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -12,7 +12,11 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const body = await request.json();
-    const { type, record } = body;
+    const { type, record, secret } = body;
+
+    // เดิมใครก็เรียกได้ → สั่งให้ selfbot โพสต์ข้อความปลอมเข้ากลุ่มไลน์ได้ ตอนนี้ต้องเป็น Admin หรือมี secret
+    const caller = await authUser(request, env, null);
+    if (!secretOk(env, secret) && !isAdminId(env, caller)) return err('Unauthorized', 403, o);
 
     if (!type || !record) return err('Missing type or record', 400, o);
 
