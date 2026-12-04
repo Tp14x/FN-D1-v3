@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight, ensureUserCols, maskPhone, isAnonymized, assignAnonEmoji } from './_shared.js';
+import { cors, ok, err, preflight, ensureUserCols, maskPhone, isAnonymized, assignAnonEmoji, opaqueUserId } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -43,6 +43,10 @@ export async function onRequestGet(context) {
       }
     }
 
+    // หน้านี้เป็นหน้าสาธารณะ: ไม่ส่ง LINE userId จริงออกไป (ใช้รหัสแทนที่ย้อนกลับไม่ได้ ไว้นับจำนวนคนที่ไม่ซ้ำ)
+    const uidMap = {};
+    for (const id of new Set(results.map(r => r.user_id))) uidMap[id] = await opaqueUserId(env, id);
+
     const formatted = results.map(r => {
       const anon = isAnonymized(r.left_at);
       return {
@@ -64,7 +68,7 @@ export async function onRequestGet(context) {
         try { return JSON.parse(r.return_location); } catch { return null; }
       })() : null,
       timestamp: r.timestamp,
-      userId: r.user_id,
+      userId: uidMap[r.user_id],
       pictureUrl: anon ? null : (r.picture_url || null),
       avatarEmoji: anon ? (r.anon_emoji || emojiOf[r.user_id] || null) : null,
       department: r.department || null
