@@ -1,5 +1,5 @@
 // functions/upload-photo.js — รับไฟล์รูปภาพและอัปโหลดไปยัง Cloudflare R2
-import { ok, err, preflight } from './_shared.js';
+import { ok, err, preflight, authUser, unauthorized } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -8,6 +8,7 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
 
   try {
+    if (!(await authUser(request, env, 'legacy'))) return unauthorized(o);
     if (!env.PHOTOS) return err('R2 bucket not configured', 500, o);
 
     const formData = await request.formData();
