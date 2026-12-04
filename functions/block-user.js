@@ -1,4 +1,4 @@
-import { ok, err, preflight, isOutstationMode } from './_shared.js';
+import { ok, err, preflight, isOutstationMode, isPickerMode, secretOk } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -7,11 +7,11 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const { userId, secret } = await request.json();
-    if (secret !== env.SELFBOT_SECRET) return err('Unauthorized', 403, o);
+    if (!secretOk(env, secret)) return err('Unauthorized', 403, o);
     if (!userId) return err('Missing userId', 400, o);
 
     // โหมดใช้งานรถต่างจังหวัด: ห้ามบล็อกอัตโนมัติจากการใช้รถเกิน 24 ชม.
-    if (await isOutstationMode(env)) {
+    if (await isOutstationMode(env) || await isPickerMode(env)) {
       return ok({ success: false, skipped: true, outstation_mode: true, message: 'เปิดโหมดใช้งานรถต่างจังหวัดอยู่ ไม่บล็อกผู้ใช้' }, o);
     }
 
