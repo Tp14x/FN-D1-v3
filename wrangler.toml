@@ -17,6 +17,8 @@ bucket_name = "car-tracker-photos"
 ADMIN_USER_ID = "U3e8201d1672346cac5fde4a9bc8d728c"
 SELFBOT_MID = "u5f6dffe042698b52ada1c8e7d7869855"
 ALLOWED_ORIGIN = "https://fn-car.pages.dev"
+# Channel ID ของช่อง LINE ที่ใช้ LIFF (ตัวเลขหน้า "-" ของ LIFF ID) — ใช้ตรวจว่าใครล็อกอินด้วย LINE จริง
+LINE_CHANNEL_ID = "2007130450"
 
 # ── Selfbot Integration ──
 
