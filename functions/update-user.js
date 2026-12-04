@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, authUser, unauthorized } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -6,8 +6,9 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   const o = env.ALLOWED_ORIGIN;
   try {
-    const { userId, pictureUrl } = await request.json();
-    if (!userId) return err('Missing userId', 400, o);
+    const { userId: claimedUserId, pictureUrl } = await request.json();
+    const userId = await authUser(request, env, claimedUserId);
+    if (!userId) return unauthorized(o);
 
     await env.DB.prepare(
       'UPDATE users SET picture_url = ?, updated_at = ? WHERE user_id = ?'
@@ -23,11 +24,8 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const o = env.ALLOWED_ORIGIN;
   try {
-    const url = new URL(request.url);
-    const userId = url.searchParams.get('userId');
-    if (!userId) return ok({ status: 'ok' }, o);
-    const user = await env.DB.prepare('SELECT * FROM users WHERE user_id = ?').bind(userId).first();
-    return ok(user || null, o);
+    // เดิมคืนข้อมูลผู้ใช้ทั้งแถว (รวมเบอร์โทร) ให้ใครก็ได้ที่รู้ userId → ไม่คืนข้อมูลแล้ว
+    return ok({ status: 'ok' }, o);
   } catch (e) {
     return err(e.message, 500, o);
   }
