@@ -1,4 +1,4 @@
-import { ok, err, preflight } from './_shared.js';
+import { ok, err, preflight, secretOk } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
   try {
     const url = new URL(request.url);
     const secret = url.searchParams.get('secret');
-    if (secret !== env.SELFBOT_SECRET) return err('Unauthorized', 403, o);
+    if (!secretOk(env, secret)) return err('Unauthorized', 403, o);
 
     // ✅ แก้ไข: ดึง nickname และ phone ด้วย
     const { results } = await env.DB.prepare(`
