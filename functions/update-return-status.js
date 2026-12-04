@@ -1,10 +1,12 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, isPickerMode, authUser, unauthorized } from './_shared.js';
 export async function onRequestOptions() { return preflight(); }
 export async function onRequestPost(context) {
   const { request, env } = context;
   const o = env.ALLOWED_ORIGIN;
   try {
-    const { carPlate, returnedAt, durationText, returnLocation, userId } = await request.json();
+    const { carPlate, returnedAt, durationText, returnLocation, userId: claimedUserId } = await request.json();
+    const userId = await authUser(request, env, claimedUserId);
+    if (!userId) return unauthorized(o);
     if (!carPlate) return err('Missing carPlate', 400, o);
 
     // เช็ค status ของ user ก่อนคืนรถ
@@ -59,7 +61,7 @@ export async function onRequestPost(context) {
     `).bind(carPlate).first();
 
     const selfbotUrl = env.SELFBOT_WEBHOOK_URL;
-    if (selfbotUrl && returned) {
+    if (selfbotUrl && returned && !(await isPickerMode(env))) {
       const notifyPayload = {
         type: 'return',
         record: {
