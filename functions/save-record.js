@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, isPickerMode, enforceOverdue, authUser, unauthorized } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -7,7 +7,15 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const record = await request.json();
+    // userId มาจากบัตรผ่านที่ผ่านการยืนยันกับ LINE เท่านั้น
+    const uid = await authUser(request, env, record.userId);
+    if (!uid) return unauthorized(o);
+    record.userId = uid;
     if (!record.userId || !record.car) return err('Missing required fields', 400, o);
+
+    // โหมด ShareTargetPicker: ไม่มี selfbot บล็อกให้ → ตรวจกติกา 24 ชม. ตอนนี้
+    const pickerMode = await isPickerMode(env);
+    if (pickerMode) await enforceOverdue(env, record.userId);
 
     // ✅ เช็ค status ของ user ก่อนบันทึก
     const user = await env.DB.prepare(
@@ -47,7 +55,7 @@ export async function onRequestPost(context) {
     ).run();
 
     const selfbotUrl = env.SELFBOT_WEBHOOK_URL;
-    if (selfbotUrl) {
+    if (selfbotUrl && !pickerMode) {
       const pictureUrl = user?.picture_url || null;
 
       // สร้าง header contents — ถ้ามีรูปโปรไฟล์ให้แสดงพร้อมชื่อ
