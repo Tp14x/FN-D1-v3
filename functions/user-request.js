@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight } from './_shared.js';
+import { cors, ok, err, preflight, authUser, unauthorized } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -19,7 +19,9 @@ export async function onRequestPost(context) {
   const o = env.ALLOWED_ORIGIN;
   try {
     const body = await request.json();
-    const { action, userId, displayName, pictureUrl, formData, consent } = body;
+    const { action, userId: claimedUserId, displayName, pictureUrl, formData, consent } = body;
+    const userId = await authUser(request, env, claimedUserId);
+    if (!userId) return unauthorized(o);
 
     // ตรวจสอบ request ที่รออยู่
     if (action === 'check') {
