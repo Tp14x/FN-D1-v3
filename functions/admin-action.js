@@ -1,4 +1,4 @@
-import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji, authUser, secretOk, isAdminId, logAudit, ensureAudit, retentionEligible, purgeUser } from './_shared.js';
+import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji, authUser, secretOk, isAdminId, logAudit, ensureAudit, retentionEligible, purgeUser, notifyGroup } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
@@ -36,7 +36,8 @@ async function handlePost(context) {
       for (const u of usersRes.results) userMap[u.user_id] = u;
       const outstation = await isOutstationMode(env);
       const notifyMode = await getNotifyMode(env);
-      return ok({ userMap, requests: reqRes.results, stats: statsRes, outstation, notifyMode }, o);
+      const adminNotify = (await getSetting(env, 'admin_notify', '1')) === '1';
+      return ok({ userMap, requests: reqRes.results, stats: statsRes, outstation, notifyMode, adminNotify }, o);
     }
 
     // ── ประวัติการกระทำ + ระยะเก็บข้อมูล PDPA ──
@@ -48,7 +49,41 @@ async function handlePost(context) {
     if (action === 'get-retention') {
       const months = parseInt(await getSetting(env, 'retention_months', '0'), 10) || 0;
       const el = await retentionEligible(env, months);
+      // เตือนเข้ากลุ่ม (ไม่เกินสัปดาห์ละครั้ง) เมื่อมีผู้ถึงกำหนดลบข้อมูล
+      if (el.length && (await getSetting(env, 'admin_notify', '1')) === '1') {
+        const last = Date.parse(await getSetting(env, 'retention_notified_at', '')) || 0;
+        if (Date.now() - last > 7 * 86400000) {
+          await setSetting(env, 'retention_notified_at', new Date().toISOString(), 'system');
+          await notifyGroup(env, context.waitUntil && context.waitUntil.bind(context), {
+            level: 'warning', icon: '🛡️', title: 'มีผู้ถึงกำหนดลบข้อมูล PDPA',
+            message: `มี ${el.length} คนที่ออกแล้วและครบ ${months} เดือน ผู้ดูแลกรุณาตรวจและกดลบที่หน้า admin (ตั้งค่าขั้นสูง → PDPA)`, sender: 'ระบบ PDPA'
+          });
+        }
+      }
       return ok({ success: true, months, eligible: el.map(u => ({ userId: u.user_id, name: u.name, leftAt: u.left_at })) }, o);
+    }
+    // ── ส่งประกาศ (เช่น แจ้งผู้ใช้ว่าอัปเดตระบบอะไรบ้าง) เข้ากลุ่ม LINE ผ่าน selfbot ──
+    if (action === 'send-announce') {
+      const title = String(body.title || '').trim().slice(0, 80);
+      const message = String(body.message || '').trim().slice(0, 1500);
+      if (!title || !message) return err('กรุณาใส่หัวข้อและข้อความ', 400, o);
+      if (!env.SELFBOT_WEBHOOK_URL) return err('ยังไม่ได้ตั้งค่า SELFBOT_WEBHOOK_URL', 400, o);
+      if (await isPickerMode(env)) return err('โหมด ShareTargetPicker ส่งประกาศอัตโนมัติไม่ได้ (ต้องใช้ selfbot)', 400, o);
+      let r;
+      try {
+        r = await fetch(env.SELFBOT_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Selfbot-Secret': env.SELFBOT_SECRET || '' },
+          body: JSON.stringify({ type: 'announce', record: { level: 'info', icon: '📣', title, message, sender: 'ผู้ดูแลระบบ' } })
+        });
+      } catch (e) { return err('เชื่อมต่อ selfbot ไม่ได้', 502, o); }
+      if (!r.ok) return err('selfbot ตอบกลับผิดพลาด (' + r.status + ')', 502, o);
+      return ok({ success: true }, o);
+    }
+    if (action === 'set-admin-notify') {
+      const on = body.enabled === true || body.enabled === 1 || body.enabled === '1';
+      await setSetting(env, 'admin_notify', on ? '1' : '0', requestingUserId || 'selfbot');
+      return ok({ success: true, adminNotify: on }, o);
     }
     if (action === 'set-retention') {
       const m = Math.max(0, Math.min(120, parseInt(body.months, 10) || 0));
@@ -342,7 +377,7 @@ const AUDITED = {
   unblock: 'ปลดบล็อก', 'force-return': 'บังคับคืนรถ', 'delete-record': 'ลบประวัติการใช้รถ',
   'edit-record': 'แก้ไขประวัติการใช้รถ', 'proxy-save-record': 'บันทึกการใช้รถแทน', 'proxy-return': 'คืนรถแทน',
   'reset-liff': 'รีเซ็ต LIFF', 'set-outstation': 'โหมดต่างจังหวัด', 'set-notify-mode': 'ช่องทางแจ้งเตือน',
-  'set-retention': 'ตั้งระยะเก็บข้อมูล', 'run-retention': 'ลบข้อมูลตามระยะเก็บ'
+  'send-announce': 'ส่งประกาศเข้ากลุ่ม', 'set-admin-notify': 'ตั้งแจ้งเตือนการกระทำแอดมิน', 'set-retention': 'ตั้งระยะเก็บข้อมูล', 'run-retention': 'ลบข้อมูลตามระยะเก็บ'
 };
 
 export async function onRequestPost(context) {
@@ -366,9 +401,23 @@ export async function onRequestPost(context) {
     if (body.action === 'toggle' && rj.newStatus) d.push('เป็น ' + rj.newStatus + (rj.rejoined ? ' (กลับมาทำงาน)' : ''));
     if (body.action === 'set-outstation') d.push(body.enabled ? 'เปิด' : 'ปิด');
     if (body.action === 'set-notify-mode') d.push(body.mode === 'picker' ? 'ShareTargetPicker' : 'Selfbot');
+    if (body.action === 'send-announce') d.push(String(body.title || '').slice(0, 60));
     if (body.action === 'set-retention') d.push(rj.months + ' เดือน');
     if (body.action === 'run-retention') d.push('ลบ ' + rj.purged + ' คน');
     await logAudit(env, { actor: uid || 'selfbot', actorName, action: label, target, detail: d.join(' · ') });
+
+    // แจ้งเตือนเข้ากลุ่ม LINE เฉพาะการกระทำสำคัญ (คำสั่งจากไลน์ไม่ส่งซ้ำ เพราะ selfbot ตอบในแชทอยู่แล้ว)
+    const NOTIFY = { 'delete-record': '🗑️', unblock: '🔓', toggle: '⏯️', 'force-return': '🔑', 'run-retention': '🛡️', save: '👋' };
+    const isLeft = body.action === 'save' && body.userData && body.userData.leftAt;
+    if (NOTIFY[body.action] && (body.action !== 'save' || isLeft) && !actorName.startsWith('selfbot')
+        && (await getSetting(env, 'admin_notify', '1')) === '1') {
+      await notifyGroup(env, context.waitUntil && context.waitUntil.bind(context), {
+        level: body.action === 'delete-record' || body.action === 'run-retention' ? 'warning' : 'info',
+        icon: NOTIFY[body.action], title: isLeft ? 'บันทึกว่าออกแล้ว' : label,
+        message: ['โดย ' + actorName, target ? 'กับ ' + target : '', isLeft ? 'วันที่ออก ' + body.userData.leftAt : d.join(' · ')].filter(Boolean).join(' · '),
+        sender: 'ประวัติการกระทำแอดมิน'
+      });
+    }
   } catch (e) { /* ไม่ให้ log ทำให้คำสั่งล้ม */ }
   return res;
 }
