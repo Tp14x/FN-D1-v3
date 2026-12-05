@@ -36,6 +36,7 @@ export async function onRequestGet(context) {
           status: u.status,
           pictureUrl: u.picture_url,
           updatedAt: u.updated_at,
+          consentVersion: u.consent_version || null,
           leftAt: u.left_at || null   // ออกแล้ว (ลาออก / ฝึกงานจบ) — ใช้แสดงข้อความหน้าสิ้นสุดการใช้งาน
         };
       }
