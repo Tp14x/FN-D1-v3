@@ -185,6 +185,7 @@ body[data-t=night] .app{background:#1E2B5E;box-shadow:0 6px 18px rgba(30,43,94,.
 <section class="scr" id="s-stop"><div class="app"><span class="logo">🚗</span><span class="ttl">ระบบบันทึกการใช้รถ</span></div>
 <div class="sheet center" style="max-width:none;border-radius:0"><div class="ic b" id="stI">🚫</div><h1 style="font-size:24px" id="stH">บัญชีถูกระงับ</h1><p class="mut" id="sm">กรุณาติดต่อผู้ดูแลระบบ</p></div></section>
 
+<section class="scr" id="s-consent"><div class="app"><span class="logo">🚗</span><span class="ttl">ข้อกำหนดและความยินยอม</span></div><div style="padding:0 16px 24px"><p class="mut" style="margin:0 0 12px">กรุณาอ่านและยืนยันนโยบายความเป็นส่วนตัวก่อนใช้งานต่อ</p><div class="pdpa" id="cpd"></div><button class="btn" id="cb2" type="button" style="margin-top:14px">ยืนยันและใช้งานต่อ</button></div></section>
 <section class="scr" id="s-main">
 <div class="app"><span class="logo">🚗</span><span class="ttl">บันทึกการใช้รถ</span><div class="av" id="av"></div></div><div class="osb" role="status" hidden><span class="osi">🧭</span><div><b>โหมดใช้งานรถต่างจังหวัดเปิดอยู่</b><span>คืนรถเกิน 24 ชั่วโมงได้ ไม่ถูกบล็อก และไม่มีแจ้งเตือนรถเกินกำหนด</span></div></div>
 <div class="intro" style="padding-bottom:6px"><p class="mut" id="hi"></p><h1 style="font-size:24px" id="un"></h1><div class="pw"><div class="pb"><i id="pgf"></i></div><span class="mut" id="pgt">กรอกแล้ว 0/5 ✨</span></div></div>
@@ -301,7 +302,8 @@ clearUsage();fireworks({left:20,width:innerWidth-40,top:innerHeight*.9});modal('
 $('cx').onclick=()=>{if(confirm('ยืนยันยกเลิกการใช้รถ?')){clearUsage();location.reload()}};
 
 /* register */
-const PDPA_VER='1.0';$('rc').onchange=()=>err('rc','');$('pdpaLink').onclick=e=>{e.preventDefault();const u=location.origin+'/privacy.html';try{if(liff.isInClient())return liff.openWindow({url:u,external:false})}catch{}window.open(u,'_blank')};
+const PDPA_VER='1.0';
+(()=>{const src=document.querySelector('.pdpa:not(#cpd)'),d=$('cpd');if(!src||!d)return;d.innerHTML=src.innerHTML.replace('id="rc"','id="rc2"').replace('for="rc"','for="rc2"').replace('id="e-rc"','id="e-rc2"').replace('id="pdpaLink"','id="pdpaLink2"');$('rc2').onchange=()=>err('rc2','');$('pdpaLink2').onclick=e=>{e.preventDefault();const u=location.origin+'/privacy.html';try{if(liff.isInClient())return liff.openWindow({url:u,external:false})}catch{}window.open(u,'_blank')};$('cb2').onclick=async()=>{if(!$('rc2').checked){err('rc2','กรุณากดยินยอมก่อนใช้งานต่อ');return}$('cb2').disabled=true;try{const r=await jpost('/consent',{accepted:true,version:PDPA_VER});if(!r.ok)throw 0;location.reload()}catch{toast('บันทึกไม่สำเร็จ กรุณาลองใหม่');$('cb2').disabled=false}}})();$('rc').onchange=()=>err('rc','');$('pdpaLink').onclick=e=>{e.preventDefault();const u=location.origin+'/privacy.html';try{if(liff.isInClient())return liff.openWindow({url:u,external:false})}catch{}window.open(u,'_blank')};
 $('rd').onchange=()=>$('odw').style.display=$('rd').value==='อื่นๆ'?'block':'none';
 $('regForm').onsubmit=async e=>{e.preventDefault();const n=$('rn').value.trim(),p=$('rp').value.trim(),d=$('rd').value,o=$('ro').value.trim();let ok=true;
 err('rn',n?'':'กรุณากรอกชื่อ-นามสกุล');err('rp',/^0\d{8,9}$/.test(p.replace(/[-\s]/g,''))?'':'กรุณากรอกเบอร์โทรให้ถูกต้อง');err('rd',d&&(d!=='อื่นๆ'||o)?'':'กรุณาเลือกแผนก');
@@ -346,6 +348,7 @@ if(us)clearUsage();
 const{role,status}=user;
 if(role==='inactive'||status==='inactive'||status==='blocked'||role==='rejected'){let ic='🚫',h='บัญชีถูกระงับ',m='กรุณาติดต่อผู้ดูแลระบบ';if(user.leftAt){ic='👋';h='สิ้นสุดการใช้งานแล้ว';m='บัญชีนี้สิ้นสุดการใช้งานแล้ว (ลาออก / ฝึกงานจบ) ขอบคุณที่ใช้งานระบบ'}else if(status==='blocked'){h='บัญชีถูกบล็อก';m='เนื่องจากลืมคืนรถเกิน 24 ชั่วโมง กรุณาติดต่อผู้ดูแลระบบ'}$('stI').textContent=ic;$('stH').textContent=h;$('sm').textContent='คุณ '+pr.displayName+' · '+m;show('s-stop')}
 else if(role==='pending'){const c=await jpost('/user-request',{action:'check',userId:pr.userId}).then(r=>r.json()).catch(()=>({exists:false}));if(c.exists)wait(pr.displayName,true);else show('s-reg')}
+else if(db&&db.consentVersion!==PDPA_VER){show('s-consent')}
 else{const h=new Date().getHours();$('hi').textContent=(h<12?'อรุณสวัสดิ์':h<18?'สวัสดีตอนบ่าย':'สวัสดีตอนเย็น')+' · '+(user.department||'');$('un').textContent=user.name;avatar(user.name,pr.pictureUrl);drawCars();loadBusy();hist(pr.userId);show('s-main');loadMap()}
 }catch(e){$('load').style.display='none';modal('เปิดระบบไม่สำเร็จ','กรุณาเปิดผ่านแอป LINE หรือลองใหม่อีกครั้ง','b')}})();
 /* party mode */
