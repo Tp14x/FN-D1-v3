@@ -212,3 +212,55 @@ export async function opaqueUserId(env, userId) {
   const d = await crypto.subtle.digest('SHA-256', te.encode('uid:' + (env.SELFBOT_SECRET || '') + ':' + userId));
   return Array.from(new Uint8Array(d)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+// ═══ ประวัติการกระทำของแอดมิน (audit log) ═══
+let auditReady = false;
+export async function ensureAudit(env) {
+  if (auditReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, actor TEXT, actor_name TEXT, action TEXT, target TEXT, detail TEXT)").run();
+  auditReady = true;
+}
+export async function logAudit(env, { actor, actorName, action, target, detail }) {
+  try {
+    await ensureAudit(env);
+    await env.DB.prepare('INSERT INTO audit_log (at, actor, actor_name, action, target, detail) VALUES (?,?,?,?,?,?)')
+      .bind(new Date().toISOString(), actor || null, actorName || null, action, target || null, detail || null).run();
+  } catch (e) { /* ไม่ให้การบันทึก log ทำให้คำสั่งหลักล้ม */ }
+}
+
+// ═══ ระยะเก็บข้อมูลผู้ที่ออกแล้ว (PDPA) ═══
+// ผู้ที่มี left_at และครบ N เดือนนับจากวันที่ออก (ยังไม่ถูกลบข้อมูล)
+export async function retentionEligible(env, months) {
+  if (!(months > 0)) return [];
+  await ensureUserCols(env);
+  const { results } = await env.DB.prepare(
+    "SELECT user_id, name, left_at, anon_emoji FROM users WHERE left_at IS NOT NULL AND user_id NOT LIKE 'purged%'"
+  ).all();
+  const now = Date.now();
+  return (results || []).filter((u) => {
+    const d = new Date(String(u.left_at).slice(0, 10) + 'T00:00:00+07:00');
+    if (Number.isNaN(d.getTime())) return false;
+    d.setMonth(d.getMonth() + months);
+    return d.getTime() <= now;
+  });
+}
+
+// ลบข้อมูลส่วนบุคคลถาวร: ชื่อ เบอร์ รูปโปรไฟล์ รูปเลขไมล์(R2) พิกัดปลายทาง คำขอสมัคร และเปลี่ยน LINE userId เป็นรหัสแทน
+// (ประวัติการใช้รถยังอยู่เป็นสถิติแบบไม่ระบุตัวตน)
+export async function purgeUser(env, u) {
+  // คอลัมน์ยินยอม PDPA อาจยังไม่ถูกสร้าง (สร้างตอนมีคนสมัคร/ยินยอมครั้งแรก)
+  for (const c of ['consent_version TEXT', 'consent_at TEXT']) {
+    try { await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run(); } catch (e) { /* มีอยู่แล้ว */ }
+  }
+  const newId = 'purged_' + (await opaqueUserId(env, u.user_id));
+  const label = 'อดีตผู้ใช้ ' + (u.anon_emoji || '');
+  const { results } = await env.DB.prepare('SELECT photo_key FROM records WHERE user_id = ? AND photo_key IS NOT NULL').bind(u.user_id).all();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE records SET user_id=?, name=?, phone='-', route_text=NULL, return_location=NULL, photo_key=NULL, has_photo=0 WHERE user_id=?").bind(newId, label, u.user_id),
+    env.DB.prepare('DELETE FROM requests WHERE user_id=?').bind(u.user_id),
+    env.DB.prepare("UPDATE users SET user_id=?, name=?, nickname=NULL, phone='', picture_url=NULL, department='-', status='inactive', consent_version=NULL, consent_at=NULL, updated_at=? WHERE user_id=?")
+      .bind(newId, label, new Date().toISOString(), u.user_id)
+  ]);
+  // ลบรูปจาก R2 หลังฐานข้อมูลสำเร็จเท่านั้น (ถ้าฐานข้อมูลล้ม รูปจะไม่หายไปก่อน)
+  if (env.PHOTOS) for (const r of results || []) { try { await env.PHOTOS.delete(r.photo_key); } catch (e) {} }
+}
