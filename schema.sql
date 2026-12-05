@@ -85,3 +85,11 @@ ALTER TABLE users ADD COLUMN consent_at TEXT;
 -- ===================================================
 ALTER TABLE users ADD COLUMN left_at TEXT;      -- วันที่ออก YYYY-MM-DD
 ALTER TABLE users ADD COLUMN anon_emoji TEXT;   -- อีโมจิแทนรูปโปรไฟล์ (ไม่ซ้ำกัน)
+
+-- ===================================================
+-- Migration: ประวัติการกระทำของแอดมิน (ระบบสร้างให้อัตโนมัติ รันเองได้เช่นกัน)
+-- ===================================================
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT, actor TEXT, actor_name TEXT, action TEXT, target TEXT, detail TEXT
+);
