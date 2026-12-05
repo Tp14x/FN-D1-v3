@@ -1,8 +1,8 @@
-import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji, authUser, secretOk, isAdminId } from './_shared.js';
+import { cors, ok, err, preflight, getSetting, setSetting, isOutstationMode, getNotifyMode, isPickerMode, enforceOverdue, ensureUserCols, assignAnonEmoji, authUser, secretOk, isAdminId, logAudit, ensureAudit, retentionEligible, purgeUser } from './_shared.js';
 
 export async function onRequestOptions() { return preflight(); }
 
-export async function onRequestPost(context) {
+async function handlePost(context) {
   const { request, env } = context;
   const o = env.ALLOWED_ORIGIN;
   try {
@@ -37,6 +37,29 @@ export async function onRequestPost(context) {
       const outstation = await isOutstationMode(env);
       const notifyMode = await getNotifyMode(env);
       return ok({ userMap, requests: reqRes.results, stats: statsRes, outstation, notifyMode }, o);
+    }
+
+    // ── ประวัติการกระทำ + ระยะเก็บข้อมูล PDPA ──
+    if (action === 'audit-log') {
+      await ensureAudit(env);
+      const { results } = await env.DB.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300').all();
+      return ok({ success: true, logs: results }, o);
+    }
+    if (action === 'get-retention') {
+      const months = parseInt(await getSetting(env, 'retention_months', '0'), 10) || 0;
+      const el = await retentionEligible(env, months);
+      return ok({ success: true, months, eligible: el.map(u => ({ userId: u.user_id, name: u.name, leftAt: u.left_at })) }, o);
+    }
+    if (action === 'set-retention') {
+      const m = Math.max(0, Math.min(120, parseInt(body.months, 10) || 0));
+      await setSetting(env, 'retention_months', String(m), requestingUserId || 'selfbot');
+      return ok({ success: true, months: m }, o);
+    }
+    if (action === 'run-retention') {
+      const months = parseInt(await getSetting(env, 'retention_months', '0'), 10) || 0;
+      const el = await retentionEligible(env, months);
+      for (const u of el) await purgeUser(env, u);
+      return ok({ success: true, purged: el.length }, o);
     }
 
     // ── ช่องทางแจ้งเตือน: selfbot (VPS) หรือ ShareTargetPicker ──
@@ -311,4 +334,41 @@ export async function onRequestPost(context) {
   } catch (e) {
     return err(e.message, 500, o);
   }
+}
+
+// บันทึกประวัติการกระทำที่แก้ไขข้อมูล (เฉพาะคำสั่งที่สำเร็จ)
+const AUDITED = {
+  approve: 'อนุมัติสมัคร', reject: 'ปฏิเสธคำขอสมัคร', save: 'แก้ไขข้อมูลผู้ใช้', toggle: 'เปิด/ระงับบัญชี',
+  unblock: 'ปลดบล็อก', 'force-return': 'บังคับคืนรถ', 'delete-record': 'ลบประวัติการใช้รถ',
+  'edit-record': 'แก้ไขประวัติการใช้รถ', 'proxy-save-record': 'บันทึกการใช้รถแทน', 'proxy-return': 'คืนรถแทน',
+  'reset-liff': 'รีเซ็ต LIFF', 'set-outstation': 'โหมดต่างจังหวัด', 'set-notify-mode': 'ช่องทางแจ้งเตือน',
+  'set-retention': 'ตั้งระยะเก็บข้อมูล', 'run-retention': 'ลบข้อมูลตามระยะเก็บ'
+};
+
+export async function onRequestPost(context) {
+  const copy = context.request.clone();            // เก็บสำเนาไว้ก่อน เพราะ handlePost อ่าน body จนหมด
+  const res = await handlePost(context);
+  try {
+    if (res.status !== 200) return res;
+    const body = await copy.json();
+    const label = AUDITED[body.action];
+    if (!label) return res;
+    const { env, request } = context;
+    const uid = await authUser(request, env, body.requestingUserId);
+    let actorName = 'Admin';
+    if (secretOk(env, body.secret) && !isAdminId(env, uid)) actorName = 'selfbot (คำสั่งในไลน์)';
+    else if (uid) { const a = await env.DB.prepare('SELECT name FROM users WHERE user_id = ?').bind(uid).first(); actorName = (a && a.name) || 'Admin'; }
+    let target = body.userId || body.recordId || body.id || null;
+    if (body.userId) { const t = await env.DB.prepare('SELECT name FROM users WHERE user_id = ?').bind(body.userId).first(); if (t && t.name) target = t.name; }
+    const rj = await res.clone().json().catch(() => ({}));
+    const d = [];
+    if (body.action === 'save' && body.userData) d.push('สถานะ ' + (body.userData.leftAt ? 'ออกแล้ว ' + body.userData.leftAt : body.userData.status), 'สิทธิ์ ' + body.userData.role);
+    if (body.action === 'toggle' && rj.newStatus) d.push('เป็น ' + rj.newStatus + (rj.rejoined ? ' (กลับมาทำงาน)' : ''));
+    if (body.action === 'set-outstation') d.push(body.enabled ? 'เปิด' : 'ปิด');
+    if (body.action === 'set-notify-mode') d.push(body.mode === 'picker' ? 'ShareTargetPicker' : 'Selfbot');
+    if (body.action === 'set-retention') d.push(rj.months + ' เดือน');
+    if (body.action === 'run-retention') d.push('ลบ ' + rj.purged + ' คน');
+    await logAudit(env, { actor: uid || 'selfbot', actorName, action: label, target, detail: d.join(' · ') });
+  } catch (e) { /* ไม่ให้ log ทำให้คำสั่งล้ม */ }
+  return res;
 }
