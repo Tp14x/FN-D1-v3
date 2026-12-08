@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ตอกบัตรเข้างาน</title>
+<script src="https://static.line-scdn.net/liff/edge/versions/2.31.2/sdk.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Prompt:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0F1B2D;--mut:#52627A;--line:#E1E8F2;--bg:#EDF0F6;--pri:#1D4ED8;--ok:#16A34A;--bad:#DC2626;--side:#0B1830;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Anuphan',system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(185deg,#0B1830,#112847);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header b{font-family:'Prompt',sans-serif;font-size:18px}#who{font-size:13px;color:#9FB3D1;text-align:right}
+main{max-width:980px;margin:0 auto;padding:14px}
+section[hidden]{display:none}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 14px 28px -20px rgba(15,27,45,.25)}
+h2{font-family:'Prompt',sans-serif;font-size:17px;margin:0 0 10px}
+.clk{text-align:center}.clk .t{font-family:'Prompt',sans-serif;font-size:44px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums}.clk .d{color:var(--mut);font-size:14px}
+#map{height:230px;border-radius:14px;background:#DDE5F0;margin:12px 0 8px;display:grid;place-items:center;color:var(--mut);font-size:13px;text-align:center;padding:8px}
+.chip{display:inline-block;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;cursor:pointer;background:var(--pri);color:#fff}
+button.g{background:#fff;color:var(--ink);border:1px solid var(--line)}button.big{padding:18px;font-size:17px}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{font:inherit;width:100%;border:1px solid #D5DDEA;border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:10px}
+.sum div{background:#F5F8FC;border-radius:12px;padding:10px;text-align:center}.sum b{display:block;font-family:'Prompt',sans-serif;font-size:22px;font-variant-numeric:tabular-nums}.sum span{font-size:12px;color:var(--mut)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}th{background:#F5F8FC;color:var(--mut);font-size:13px}tr.c{cursor:pointer}tr.c:hover{background:#F6F9FF}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.b{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;color:#fff}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;background:none;color:var(--mut);padding:8px 2px;font-size:12px;border-radius:12px}nav button i{display:block;font-style:normal;font-size:20px}nav button.on{color:var(--pri);background:#EEF3FF}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:#0F1B2D;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;max-width:90%;display:none;z-index:9;text-align:center}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
+.mut{color:var(--mut);font-size:13px}
+:focus-visible{outline:3px solid rgba(56,189,248,.75);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><b>🕘 ตอกบัตรเข้างาน</b><span id="who">กำลังเข้าสู่ระบบ…</span></header>
+<main>
+<section id="p-clock">
+  <div class="card clk"><div class="t" id="tm">--:--:--</div><div class="d" id="dt"></div>
+    <div id="map">กำลังโหลดแผนที่…</div>
+    <div><span class="chip" id="dc" style="background:#EEF1F6;color:#52627A">กำลังหาตำแหน่ง…</span></div>
+  </div>
+  <div class="card"><h2>วันนี้</h2><div id="st" class="mut">—</div>
+    <div class="row" style="margin-top:12px"><button class="big" id="bin" disabled>เข้างาน</button><button class="big g" id="bout" disabled>ออกงาน</button></div>
+    <p class="mut" id="msg" style="margin:10px 0 0"></p></div>
+</section>
+<section id="p-month" hidden>
+  <div class="card"><h2>ประวัติของฉัน</h2><input type="month" id="mm" aria-label="เดือน"><div id="msum" style="margin-top:12px" class="sum"></div>
+    <div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th></tr></thead><tbody id="mb"></tbody></table></div></div>
+</section>
+<section id="p-leave" hidden>
+  <div class="card"><h2>แจ้งลาป่วย</h2>
+    <label for="lvd">วันที่ลา</label><input type="date" id="lvd">
+    <label for="lvr">อาการ / เหตุผล (ไม่บังคับ)</label><textarea id="lvr" rows="3" maxlength="300"></textarea>
+    <button id="lvb" style="margin-top:12px;width:100%">ส่งแจ้งลาป่วย</button>
+    <p class="mut">แจ้งได้ย้อนหลัง 3 วัน และล่วงหน้า 30 วัน · วันที่แจ้งลาจะไม่ถูกนับเป็นวันขาด</p></div>
+  <div class="card"><h2>รายการลาของฉัน (เดือนนี้)</h2><div id="lvl" class="mut">—</div></div>
+</section>
+<section id="p-hr" hidden>
+  <div class="card"><h2>สรุปรายเดือน (HR / บัญชี)</h2>
+    <div class="row"><input type="month" id="hm" aria-label="เดือน"><button id="hgo">แสดงสรุป</button></div>
+    <div class="row" style="margin:10px 0"><button class="g" id="csv1">⬇️ สรุปรายคน (CSV)</button><button class="g" id="csv2">⬇️ รายวันทุกคน (CSV)</button></div>
+    <div class="tw"><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลาป่วย</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT (ชม.)</th></tr></thead><tbody id="hb"></tbody></table></div>
+    <p class="mut">แตะชื่อเพื่อดูรายวัน · ไฟล์ CSV เปิดใน Excel ภาษาไทยได้ (แนะนำเปิดหน้านี้บนคอมพิวเตอร์เพื่อดาวน์โหลด)</p>
+  </div>
+  <div class="card" id="hd" hidden><h2 id="hdt"></h2><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody id="hdb"></tbody></table></div></div>
+  <div class="card"><details><summary>✏️ แก้เวลาตอกบัตรย้อนหลัง (กรณีลืมตอก)</summary>
+    <div class="grid"><div><label for="fu">พนักงาน</label><select id="fu"></select></div><div><label for="fd">วันที่</label><input type="date" id="fd"></div><div><label for="fi">เวลาเข้า</label><input type="time" id="fi"></div><div><label for="fo">เวลาออก</label><input type="time" id="fo"></div></div>
+    <p class="mut">เว้นเวลาเข้าไว้ว่าง = ลบการตอกบัตรของวันนั้น · ทุกการแก้ไขบันทึกในประวัติการกระทำ</p><button id="fb">บันทึกการแก้ไข</button></details>
+    <details><summary>⚙️ ตั้งค่า (เวลาทำงาน · OT · ตำแหน่งออฟฟิศ)</summary>
+    <div class="grid">
+      <div><label for="sS">เริ่มงาน</label><input type="time" id="sS"></div><div><label for="sE">เลิกงาน</label><input type="time" id="sE"></div>
+      <div><label for="sL">พักเที่ยง (นาที)</label><input type="number" id="sL"></div><div><label for="sG">ผ่อนผันสาย (นาที)</label><input type="number" id="sG"></div>
+      <div><label for="sH">ทำงานน้อยกว่า (ชม.) = ครึ่งวัน</label><input type="number" step="0.5" id="sH"></div><div><label for="sO">OT ขั้นต่ำ (นาที)</label><input type="number" id="sO"></div>
+      <div><label for="sD">วันทำงาน (0=อา … 6=ส)</label><input id="sD"></div><div><label for="sR">รัศมีตอกบัตร (เมตร)</label><input type="number" id="sR"></div>
+      <div><label for="sA">ละติจูดออฟฟิศ</label><input id="sA"></div><div><label for="sB">ลองจิจูดออฟฟิศ</label><input id="sB"></div></div>
+    <label for="sP">วันหยุดบริษัท/นักขัตฤกษ์ (YYYY-MM-DD คั่นด้วย ,)</label><textarea id="sP" rows="2"></textarea>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="sGe" style="width:20px;height:20px"> บังคับต้องอยู่ในรัศมีออฟฟิศจึงตอกบัตรได้</label>
+    <div class="row" style="margin-top:10px"><button class="g" id="sHere">📍 ใช้ตำแหน่งปัจจุบันเป็นออฟฟิศ</button><button id="sSave">บันทึกการตั้งค่า</button></div></details></div>
+</section>
+</main>
+<nav id="tabs"><button data-p="clock" class="on"><i>🕘</i>ตอกบัตร</button><button data-p="month"><i>📅</i>ประวัติ</button><button data-p="leave"><i>🤒</i>ลาป่วย</button><button data-p="hr" id="tabhr" hidden><i>📊</i>HR</button></nav>
+<div id="toast" role="status"></div>
+<script>
+const LIFF_ID='2007130450-YVNvyNbL',MAPS_KEY='AIzaSyAw5sDr5qXKIpun2dp4jpu8NerbXy6Hfew';
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={normal:['ปกติ','#16A34A'],late:['สาย','#D97706'],half:['ครึ่งวัน','#7C3AED'],leave:['ลาป่วย','#0891B2'],absent:['ขาด','#DC2626'],offday:['ทำวันหยุด','#2563EB'],working:['กำลังทำงาน','#16A34A'],noout:['ลืมตอกออก','#DC2626']};
+const bd=s=>{const t=ST[s]||[s,'#64748B'];return '<span class="b" style="background:'+t[1]+'">'+t[0]+'</span>'};
+const thD=d=>new Date(d+'T00:00:00Z').toLocaleDateString('th-TH',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+let SES=null,S=null,ME={},pos=null,map=null,circ=null,mk=null,hrData=null,mapOK=false;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3600)}
+async function login(){const t=liff.getAccessToken();if(!t)throw new Error('no token');const r=await fetch('/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:t})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.token)throw new Error(d.error||'เข้าสู่ระบบไม่สำเร็จ');SES=d.token}
+async function afetch(u,o){o=o||{};const run=()=>fetch(u,Object.assign({},o,{headers:Object.assign({},o.headers,SES?{Authorization:'Bearer '+SES}:{})}));let r=await run();if(r.status===401){try{await login();r=await run()}catch(e){}}return r}
+async function api(b){const r=await afetch('/attendance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'เกิดข้อผิดพลาด');return d}
+const meters=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+/* นาฬิกา (เวลาไทย) */
+setInterval(()=>{const n=new Date();$('tm').textContent=n.toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok',hour12:false});$('dt').textContent=n.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'long',year:'numeric'})},1000);
+/* แผนที่ + ตำแหน่ง */
+window.initMap=()=>{mapOK=true;drawMap()};
+function drawMap(){if(!mapOK||!S||!window.google)return;const c={lat:S.settings.officeLat,lng:S.settings.officeLng};$('map').textContent='';
+ if(!map){map=new google.maps.Map($('map'),{center:c,zoom:17,disableDefaultUI:true,zoomControl:true});new google.maps.Marker({position:c,map,title:'ออฟฟิศ'});circ=new google.maps.Circle({map,center:c,radius:S.settings.radius,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.12})}
+ if(pos){const p={lat:pos.lat,lng:pos.lng};if(!mk)mk=new google.maps.Marker({map,position:p,icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:'#2563EB',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});else mk.setPosition(p)}}
+window.gm_authFailure=()=>{$('map').textContent='แผนที่ใช้ไม่ได้ (กุญแจ Google Maps) แต่ยังตอกบัตรได้ตามปกติ'};
+function ldMaps(){const s=document.createElement('script');s.async=true;s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(MAPS_KEY)+'&callback=initMap';s.onerror=()=>{$('map').textContent='โหลดแผนที่ไม่สำเร็จ แต่ยังตอกบัตรได้ตามปกติ'};document.head.appendChild(s)}
+function gps(){if(!navigator.geolocation){$('dc').textContent='อุปกรณ์ไม่รองรับ GPS';return}navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};upd();drawMap()},e=>{pos=null;$('dc').textContent='ไม่พบตำแหน่ง: กรุณาอนุญาตตำแหน่ง/เปิด GPS';$('dc').style.cssText='background:#FDE8E8;color:#C81E1E';upd()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+function dist(){return pos&&S?Math.round(meters(S.settings.officeLat,S.settings.officeLng,pos.lat,pos.lng)):null}
+function upd(){if(!S)return;const d=dist(),R=S.settings.radius,near=d!=null&&d<=R,c=$('dc');
+ if(d!=null){c.textContent=near?'✅ อยู่ในรัศมีออฟฟิศ ('+d+' ม.)':'📍 ห่างจากออฟฟิศ '+d+' เมตร (ต้องไม่เกิน '+R+' ม.)';c.style.cssText=near?'background:#DCFCE7;color:#166534':'background:#FEF3C7;color:#92400E'}
+ const can=!S.settings.geoRequired||near,onLeave=S.leave;$('bin').disabled=!S.active||!can||!!S.in||onLeave;$('bout').disabled=!S.active||!can||!S.in||onLeave;
+ $('st').innerHTML=onLeave?'🤒 วันนี้คุณแจ้งลาป่วยไว้':(S.in?'เข้างาน <b>'+S.in+'</b> น. · ออกงาน <b>'+(S.out||'—')+'</b>'+(S.out?' น.':''):'ยังไม่ได้ตอกบัตรเข้างาน');
+ $('msg').textContent=!S.active?'บัญชีนี้ยังไม่พร้อมใช้งาน (ต้องสมัครและรอแอดมินอนุมัติ)':'เวลางาน '+S.settings.workStart+' – '+S.settings.workEnd+' น.'}
+async function loadStatus(){S=await api({action:'status'});ME=S;$('who').textContent=S.name||'';$('tabhr').hidden=!S.admin;drawMap();upd()}
+async function clock(type){const b=$(type==='in'?'bin':'bout');b.disabled=true;try{const d=await api({action:'clock',type,lat:pos&&pos.lat,lng:pos&&pos.lng,acc:pos&&pos.acc});toast((type==='in'?'ตอกบัตรเข้างานแล้ว ':'ตอกบัตรออกงานแล้ว ')+d.time+' น.');await loadStatus()}catch(e){toast(e.message);upd()}}
+$('bin').onclick=()=>clock('in');$('bout').onclick=()=>clock('out');
+/* ประวัติของฉัน */
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Bangkok'});
+const dayRow=d=>'<tr><td>'+thD(d.date)+'</td><td>'+bd(d.status)+(d.late&&d.status!=='late'?' <span class="mut">สาย</span>':'')+'</td><td>'+(d.in||'—')+'</td><td>'+(d.out||'—')+'</td><td class="n">'+(d.net||'')+'</td><td class="n">'+(d.ot||'')+'</td></tr>';
+function sumHTML(s){const x=[['ปกติ',s.normal],['สาย',s.late],['ครึ่งวัน',s.half],['ลาป่วย',s.leave],['ขาด',s.absent],['ชั่วโมงรวม',s.hours],['OT (ชม.)',s.ot]];return x.map(a=>'<div><b>'+a[1]+'</b><span>'+a[0]+'</span></div>').join('')}
+async function loadMonth(){try{const d=await api({action:'month',month:$('mm').value});$('msum').innerHTML=d.sum?sumHTML(d.sum):'';$('mb').innerHTML=d.days.length?d.days.map(dayRow).join(''):'<tr><td colspan="6" class="mut" style="text-align:center;padding:20px">ยังไม่มีข้อมูล</td></tr>';
+ const cm=today().slice(0,7);if($('mm').value===cm){const L=d.days.filter(x=>x.status==='leave');$('lvl').innerHTML=L.length?L.map(x=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #E1E8F2"><span>'+thD(x.date)+' <span class="mut">'+esc(x.reason||'')+'</span></span>'+(x.date>=today()?'<button class="g" style="padding:6px 12px" data-c="'+x.date+'">ยกเลิก</button>':'')+'</div>').join(''):'ยังไม่มีรายการลา'}}catch(e){toast(e.message)}}
+$('mm').onchange=loadMonth;
+$('lvb').onclick=async()=>{if(!$('lvd').value)return toast('กรุณาเลือกวันที่ลา');$('lvb').disabled=true;try{await api({action:'leave',date:$('lvd').value,reason:$('lvr').value});toast('แจ้งลาป่วยเรียบร้อย');$('lvr').value='';$('mm').value=today().slice(0,7);await loadMonth();await loadStatus()}catch(e){toast(e.message)}$('lvb').disabled=false};
+$('lvl').onclick=async e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;try{await api({action:'leave-cancel',date:c});toast('ยกเลิกการลาแล้ว');await loadMonth();await loadStatus()}catch(x){toast(x.message)}};
+/* HR */
+async function loadHR(){try{hrData=await api({action:'report',month:$('hm').value});const U=hrData.users;$('hb').innerHTML=U.length?U.map((u,i)=>{const s=u.sum;return '<tr class="c" data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td><td class="n">'+s.normal+'</td><td class="n">'+s.late+'</td><td class="n">'+s.half+'</td><td class="n">'+s.leave+'</td><td class="n">'+s.absent+'</td><td class="n">'+s.noout+'</td><td class="n">'+s.offday+'</td><td class="n">'+s.hours+'</td><td class="n"><b>'+s.ot+'</b></td></tr>'}).join(''):'<tr><td colspan="10" class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</td></tr>';
+ $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');$('hd').hidden=true;fillSet(hrData.settings)}catch(e){toast(e.message)}}
+$('hgo').onclick=loadHR;
+$('hb').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const u=hrData.users[+tr.dataset.i];$('hdt').textContent=u.name+' · '+hrData.month;$('hdb').innerHTML=u.days.map(d=>'<tr><td>'+thD(d.date)+'</td><td>'+bd(d.status)+(d.late&&d.status!=='late'?' <span class="mut">สาย</span>':'')+'</td><td>'+(d.in||'—')+'</td><td>'+(d.out||'—')+'</td><td class="n">'+(d.net||'')+'</td><td class="n">'+(d.ot||'')+'</td><td class="mut">'+esc(d.reason||'')+'</td></tr>').join('');$('hd').hidden=false;$('hd').scrollIntoView({behavior:'smooth'})};
+function csv(rows,name){const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('csv1').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');csv([['ชื่อ','เดือน','ปกติ(วัน)','สาย(วัน)','ครึ่งวัน(วัน)','ลาป่วย(วัน)','ขาด(วัน)','ลืมตอกออก(วัน)','ทำวันหยุด(วัน)','ชั่วโมงทำงานรวม','OT(ชม.)']].concat(hrData.users.map(u=>[u.name,hrData.month,u.sum.normal,u.sum.late,u.sum.half,u.sum.leave,u.sum.absent,u.sum.noout,u.sum.offday,u.sum.hours,u.sum.ot])),'สรุปการเข้างาน-'+hrData.month+'.csv')};
+$('csv2').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');const r=[['ชื่อ','วันที่','สถานะ','เข้า','ออก','ชั่วโมงทำงาน','OT(ชม.)','สาย','หมายเหตุ']];hrData.users.forEach(u=>u.days.forEach(d=>r.push([u.name,d.date,(ST[d.status]||[d.status])[0],d.in||'',d.out||'',d.net||0,d.ot||0,d.late?'สาย':'',d.reason||''])));csv(r,'รายวัน-'+hrData.month+'.csv')};
+$('fb').onclick=async()=>{if(!$('fd').value)return toast('เลือกวันที่');if(!$('fi').value&&!confirm('ลบการตอกบัตรของวันนี้ ใช่หรือไม่?'))return;try{await api({action:'fix',userId:$('fu').value,date:$('fd').value,inTime:$('fi').value,outTime:$('fo').value});toast('บันทึกแล้ว');loadHR()}catch(e){toast(e.message)}};
+function fillSet(s){$('sS').value=s.workStart;$('sE').value=s.workEnd;$('sL').value=s.lunchMin;$('sG').value=s.lateGrace;$('sH').value=s.halfDayHours;$('sO').value=s.otMin;$('sD').value=s.workDays;$('sR').value=s.radius;$('sA').value=s.officeLat;$('sB').value=s.officeLng;$('sP').value=s.holidays;$('sGe').checked=!!s.geoRequired}
+$('sHere').onclick=()=>{if(!pos)return toast('ยังไม่พบตำแหน่งปัจจุบัน');$('sA').value=pos.lat.toFixed(6);$('sB').value=pos.lng.toFixed(6);toast('ใส่ตำแหน่งปัจจุบันแล้ว กดบันทึกการตั้งค่า')};
+$('sSave').onclick=async()=>{try{await api({action:'set-settings',workStart:$('sS').value,workEnd:$('sE').value,lunchMin:$('sL').value,lateGrace:$('sG').value,halfDayHours:$('sH').value,otMin:$('sO').value,workDays:$('sD').value,radius:$('sR').value,officeLat:$('sA').value,officeLng:$('sB').value,holidays:$('sP').value,geoRequired:$('sGe').checked});toast('บันทึกการตั้งค่าแล้ว');circ=null;map=null;await loadStatus();loadHR()}catch(e){toast(e.message)}};
+/* แท็บ */
+$('tabs').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));['clock','month','leave','hr'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p);if(b.dataset.p==='month'||b.dataset.p==='leave')loadMonth();if(b.dataset.p==='hr'&&!hrData)loadHR()};
+(async()=>{try{await liff.init({liffId:LIFF_ID});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}await login();
+ const m=today().slice(0,7);$('mm').value=m;$('hm').value=m;$('lvd').value=today();ldMaps();gps();await loadStatus()}catch(e){$('who').textContent='เข้าสู่ระบบไม่สำเร็จ';$('msg').textContent='เปิดผ่านแอป LINE แล้วลองใหม่: '+e.message}})();
+</script>
+</body>
+</html>
