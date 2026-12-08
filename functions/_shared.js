@@ -205,7 +205,9 @@ export const unauthorized = (origin) => err('กรุณาเข้าสู�
 // เปรียบเทียบ secret ของ selfbot — ปฏิเสธเสมอถ้าฝั่งเซิร์ฟเวอร์ยังไม่ได้ตั้งค่า secret
 export const secretOk = (env, s) => !!env.SELFBOT_SECRET && typeof s === 'string' && s === env.SELFBOT_SECRET;
 
-export const isAdminId = (env, userId) => !!userId && [env.ADMIN_USER_ID, env.SELFBOT_MID].filter(Boolean).includes(userId);
+// ADMIN_USER_ID ใส่ได้หลายคน คั่นด้วยเครื่องหมายจุลภาค (,) เช่น Uaaa...,Ubbb...
+export const adminIds = (env) => String(env.ADMIN_USER_ID || '').split(',').map((s) => s.trim()).filter(Boolean);
+export const isAdminId = (env, userId) => !!userId && (adminIds(env).includes(userId) || (!!env.SELFBOT_MID && env.SELFBOT_MID === userId));
 
 // รหัสแทนผู้ใช้ที่ย้อนกลับเป็น LINE userId ไม่ได้ — ใช้ในหน้า history สาธารณะ (นับจำนวนคนที่ไม่ซ้ำ)
 export async function opaqueUserId(env, userId) {
@@ -263,4 +265,17 @@ export async function purgeUser(env, u) {
   ]);
   // ลบรูปจาก R2 หลังฐานข้อมูลสำเร็จเท่านั้น (ถ้าฐานข้อมูลล้ม รูปจะไม่หายไปก่อน)
   if (env.PHOTOS) for (const r of results || []) { try { await env.PHOTOS.delete(r.photo_key); } catch (e) {} }
+}
+
+// ส่งประกาศเข้ากลุ่ม LINE ผ่าน selfbot (webhook type=announce) — ไม่ส่งถ้าไม่มี selfbot หรือใช้โหมด ShareTargetPicker
+export async function notifyGroup(env, waitUntil, { level = 'info', icon = '🔔', title, message, sender = 'ระบบ' }) {
+  try {
+    if (!env.SELFBOT_WEBHOOK_URL || (await isPickerMode(env))) return;
+    const p = fetch(env.SELFBOT_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Selfbot-Secret': env.SELFBOT_SECRET || '' },
+      body: JSON.stringify({ type: 'announce', record: { level, icon, title, message, sender } })
+    }).catch(() => {});
+    if (waitUntil) waitUntil(p); else await p;
+  } catch (e) { /* การแจ้งเตือนล้มไม่กระทบคำสั่งหลัก */ }
 }
