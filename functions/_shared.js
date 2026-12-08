@@ -263,6 +263,11 @@ export async function purgeUser(env, u) {
     env.DB.prepare("UPDATE users SET user_id=?, name=?, nickname=NULL, phone='', picture_url=NULL, department='-', status='inactive', consent_version=NULL, consent_at=NULL, updated_at=? WHERE user_id=?")
       .bind(newId, label, new Date().toISOString(), u.user_id)
   ]);
+  // ข้อมูลตอกบัตร/ลาป่วย (ตารางอาจยังไม่ถูกสร้าง): เปลี่ยนเป็นรหัสแทน ลบพิกัด GPS และเหตุผลการลา
+  for (const sql of [
+    'UPDATE attendance SET user_id=?, in_lat=NULL, in_lng=NULL, out_lat=NULL, out_lng=NULL, note=NULL WHERE user_id=?',
+    'UPDATE leaves SET user_id=?, reason=NULL WHERE user_id=?'
+  ]) { try { await env.DB.prepare(sql).bind(newId, u.user_id).run(); } catch (e) { /* ยังไม่มีตาราง */ } }
   // ลบรูปจาก R2 หลังฐานข้อมูลสำเร็จเท่านั้น (ถ้าฐานข้อมูลล้ม รูปจะไม่หายไปก่อน)
   if (env.PHOTOS) for (const r of results || []) { try { await env.PHOTOS.delete(r.photo_key); } catch (e) {} }
 }
