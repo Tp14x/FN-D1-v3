@@ -40,9 +40,13 @@ function evalDay(S, rec, leave, date, today, workday) {
   return o;
 }
 
-async function monthData(env, S, month, onlyUid) {
+const lastDay = (month) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+const monthRange = (month) => [month + '-01', month + '-' + String(lastDay(month)).padStart(2, '0')];
+
+// รายการสรุปรายคน ระหว่างวันที่ from ถึง to (ใช้ทั้งรายเดือนและรายงวดเงินเดือน)
+async function rangeData(env, S, from, to, onlyUid) {
   await ensure(env);
-  const from = month + '-01', to = month + '-31', today = bkkDate(Date.now());
+  const today = bkkDate(Date.now());
   const hol = new Set(String(S.holidays).split(/[\s,]+/).filter(Boolean));
   const wd = new Set(String(S.workDays).split(',').map(Number));
   const q = (t, c) => env.DB.prepare(`SELECT * FROM ${t} WHERE ${c} BETWEEN ? AND ?${onlyUid ? ' AND user_id = ?' : ''}`);
@@ -52,15 +56,15 @@ async function monthData(env, S, month, onlyUid) {
   const us = onlyUid
     ? [(await env.DB.prepare('SELECT user_id, name, created_at, status FROM users WHERE user_id = ?').bind(onlyUid).first())].filter(Boolean)
     : ((await env.DB.prepare("SELECT user_id, name, created_at, status FROM users WHERE role != 'pending' AND user_id NOT LIKE 'purged%'").all()).results || []);
+  const dates = [];
+  for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 86400000) dates.push(new Date(t).toISOString().slice(0, 10));
   const out = [];
   for (const u of us) {
     const R = new Map(recs.filter(r => r.user_id === u.user_id).map(r => [r.work_date, r]));
     const L = new Map(lvs.filter(l => l.user_id === u.user_id).map(l => [l.leave_date, l]));
     if (!onlyUid && u.status !== 'active' && !R.size && !L.size) continue;
     const join = String(u.created_at || '').slice(0, 10), days = [];
-    for (let d = 1; d <= 31; d++) {
-      const date = month + '-' + String(d).padStart(2, '0');
-      if (new Date(date + 'T00:00:00Z').getUTCMonth() + 1 !== +month.slice(5)) break;
+    for (const date of dates) {
       const workday = wd.has(new Date(date + 'T00:00:00Z').getUTCDay()) && !hol.has(date);
       const e = evalDay(S, R.get(date), L.get(date), date, today, workday && (!join || date >= join));
       if (e) { if (L.get(date)) e.reason = L.get(date).reason || ''; days.push(e); }
@@ -71,6 +75,20 @@ async function monthData(env, S, month, onlyUid) {
       noout: c('noout'), offday: c('offday'), hours: sum('net'), ot: sum('ot') } });
   }
   return out;
+}
+
+// ปิดงวด: เก็บตัวเลขสรุปไว้ แล้วเตือนถ้าภายหลังข้อมูลเปลี่ยน (เช่น HR แก้เวลาหลังส่งบัญชีไปแล้ว)
+const sig = (s) => [s.normal, s.late, s.half, s.leave, s.absent, s.noout, s.offday, s.hours, s.ot].join('|');
+const ckey = (from, to) => `att_close:${from}:${to}`;
+async function closeInfo(env, from, to, users) {
+  try {
+    const raw = await getSetting(env, ckey(from, to), '');
+    if (!raw) return null;
+    const c = JSON.parse(raw), cur = new Map(users.map(u => [u.userId, u]));
+    const ids = new Set([...Object.keys(c.sums), ...cur.keys()]);
+    const changed = [...ids].filter(id => (cur.has(id) ? sig(cur.get(id).sum) : '') !== (c.sums[id] || '')).map(id => c.names[id] || (cur.get(id) && cur.get(id).name) || id);
+    return { by: c.by, at: c.at, changed };
+  } catch (e) { return null; }
 }
 
 const isoAt = (date, hm) => new Date(date + 'T' + hm + ':00+07:00').toISOString();
@@ -137,13 +155,34 @@ export async function onRequestPost(context) {
 
     const month = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : today.slice(0, 7);
     if (b.action === 'month') {
-      const r = (await monthData(env, S, month, uid))[0];
+      const [mf, mt] = monthRange(month);
+      const r = (await rangeData(env, S, mf, mt, uid))[0];
       return ok({ success: true, month, days: r ? r.days : [], sum: r ? r.sum : null }, o);
     }
 
     // ── เฉพาะ HR / แอดมิน ──
     if (!admin) return err('เฉพาะ HR/แอดมิน', 403, o);
-    if (b.action === 'report') return ok({ success: true, month, settings: S, users: await monthData(env, S, month, null) }, o);
+    const dre = /^\d{4}-\d{2}-\d{2}$/;
+    let from = String(b.from || ''), to = String(b.to || '');
+    if (!dre.test(from) || !dre.test(to)) [from, to] = monthRange(month);
+    if (to < from || Date.parse(to) - Date.parse(from) > 62 * 86400000) return err('ช่วงวันที่ไม่ถูกต้อง (ไม่เกิน 62 วัน)', 400, o);
+    if (b.action === 'report') {
+      const users = await rangeData(env, S, from, to, null);
+      return ok({ success: true, from, to, settings: S, users, closed: await closeInfo(env, from, to, users) }, o);
+    }
+    if (b.action === 'close-period') {
+      const users = await rangeData(env, S, from, to, null);
+      const c = { by: (me && me.name) || 'HR', at: new Date(now).toISOString(), sums: {}, names: {} };
+      users.forEach(u => { c.sums[u.userId] = sig(u.sum); c.names[u.userId] = u.name; });
+      await setSetting(env, ckey(from, to), JSON.stringify(c), uid);
+      await logAudit(env, { actor: uid, actorName: me && me.name, action: 'ปิดงวดการเข้างาน', detail: `${from} ถึง ${to} · ${users.length} คน` });
+      return ok({ success: true, closed: { by: c.by, at: c.at, changed: [] } }, o);
+    }
+    if (b.action === 'reopen-period') {
+      await setSetting(env, ckey(from, to), '', uid);
+      await logAudit(env, { actor: uid, actorName: me && me.name, action: 'ยกเลิกการปิดงวดการเข้างาน', detail: `${from} ถึง ${to}` });
+      return ok({ success: true }, o);
+    }
     if (b.action === 'set-settings') {
       const n = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d), t = (v, d) => (/^\d{1,2}:\d{2}$/.test(v || '') ? v : d);
       const ns = { workStart: t(b.workStart, S.workStart), workEnd: t(b.workEnd, S.workEnd), lunchMin: n(b.lunchMin, S.lunchMin),
