@@ -37,6 +37,9 @@ nav button{flex:1;background:none;color:var(--mut);padding:8px 2px;font-size:12p
 details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
 .mut{color:var(--mut);font-size:13px}
 :focus-visible{outline:3px solid rgba(56,189,248,.75);outline-offset:2px}
+#pa{display:none}#pa table{font-size:12.5px}#pa h2{font-size:19px;margin:0 0 4px}
+.sig{display:flex;gap:28px;margin-top:46px}.sig div{flex:1;border-top:1px solid #000;padding-top:6px;text-align:center;font-size:12px}
+@media print{body{background:#fff;padding:0}header,main,nav,#toast{display:none!important}#pa{display:block;padding:8px}#pa .sh{page-break-after:always}#pa .sum{grid-template-columns:repeat(7,1fr)}}
 </style>
 </head>
 <body>
@@ -64,23 +67,30 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
   <div class="card"><h2>รายการลาของฉัน (เดือนนี้)</h2><div id="lvl" class="mut">—</div></div>
 </section>
 <section id="p-hr" hidden>
-  <div class="card"><h2>สรุปรายเดือน (HR / บัญชี)</h2>
-    <div class="row"><input type="month" id="hm" aria-label="เดือน"><button id="hgo">แสดงสรุป</button></div>
-    <div class="row" style="margin:10px 0"><button class="g" id="csv1">⬇️ สรุปรายคน (CSV)</button><button class="g" id="csv2">⬇️ รายวันทุกคน (CSV)</button></div>
-    <div class="tw"><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลาป่วย</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT (ชม.)</th></tr></thead><tbody id="hb"></tbody></table></div>
-    <p class="mut">แตะชื่อเพื่อดูรายวัน · ไฟล์ CSV เปิดใน Excel ภาษาไทยได้ (แนะนำเปิดหน้านี้บนคอมพิวเตอร์เพื่อดาวน์โหลด)</p>
+  <div class="card"><h2>สรุปการเข้างาน / เงินเดือน (HR · บัญชี)</h2>
+    <div id="hban" style="background:#EEF3FF;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px"></div>
+    <div class="grid"><div><label for="hm">เดือน</label><input type="month" id="hm"></div><div><label for="hp">งวด</label><select id="hp"><option value="1">งวด 1: วันที่ 1–15 (สรุปวันที่ 16)</option><option value="2">งวด 2: วันที่ 16–สิ้นเดือน (สรุปวันที่ 1)</option></select></div></div>
+    <button id="hgo" style="width:100%;margin:10px 0">แสดงสรุป</button>
+    <div id="hlab" style="font-family:'Prompt',sans-serif;font-weight:600;margin:4px 0"></div>
+    <div id="hex" class="mut" style="margin:8px 0"></div>
+    <div class="tw"><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลาป่วย</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT (ชม.)</th><th></th></tr></thead><tbody id="hb"></tbody></table></div>
+    <p class="mut">แตะชื่อเพื่อดูรายวัน · "ใบสรุป" พิมพ์หรือบันทึกเป็น PDF รายบุคคล</p>
+    <div id="hcl" class="mut" style="margin:10px 0"></div>
+    <div class="row" style="margin-bottom:10px"><button id="hclose">✅ ปิดงวด (ตรวจแล้ว)</button><button class="g" id="hreopen" hidden>ยกเลิกปิดงวด</button></div>
+    <div class="grid" style="gap:8px 10px"><button class="g" id="hprint">🖨️ พิมพ์สรุปให้บัญชี</button><button class="g" id="hshare">📤 ส่งสรุปทางไลน์</button><button class="g" id="hcopy">📋 คัดลอกข้อความสรุป</button><button class="g" id="csv1">⬇️ สรุปรายคน (CSV)</button><button class="g" id="csv2">⬇️ รายวันทุกคน (CSV)</button></div>
   </div>
-  <div class="card" id="hd" hidden><h2 id="hdt"></h2><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody id="hdb"></tbody></table></div></div>
-  <div class="card"><details><summary>✏️ แก้เวลาตอกบัตรย้อนหลัง (กรณีลืมตอก)</summary>
+  <div class="card" id="hd" hidden><h2 id="hdt"></h2><button class="g" id="hdp" style="margin-bottom:10px">🖨️ พิมพ์ใบสรุป / บันทึกเป็น PDF</button><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody id="hdb"></tbody></table></div></div>
+  <div class="card"><details id="dfix"><summary>✏️ แก้เวลาตอกบัตรย้อนหลัง (กรณีลืมตอก)</summary>
     <div class="grid"><div><label for="fu">พนักงาน</label><select id="fu"></select></div><div><label for="fd">วันที่</label><input type="date" id="fd"></div><div><label for="fi">เวลาเข้า</label><input type="time" id="fi"></div><div><label for="fo">เวลาออก</label><input type="time" id="fo"></div></div>
     <p class="mut">เว้นเวลาเข้าไว้ว่าง = ลบการตอกบัตรของวันนั้น · ทุกการแก้ไขบันทึกในประวัติการกระทำ</p><button id="fb">บันทึกการแก้ไข</button></details>
-    <details><summary>⚙️ ตั้งค่า (เวลาทำงาน · OT · ตำแหน่งออฟฟิศ)</summary>
+    <details id="dset"><summary>⚙️ ตั้งค่า (เวลาทำงาน · OT · ตำแหน่งออฟฟิศ)</summary>
     <div class="grid">
       <div><label for="sS">เริ่มงาน</label><input type="time" id="sS"></div><div><label for="sE">เลิกงาน</label><input type="time" id="sE"></div>
       <div><label for="sL">พักเที่ยง (นาที)</label><input type="number" id="sL"></div><div><label for="sG">ผ่อนผันสาย (นาที)</label><input type="number" id="sG"></div>
       <div><label for="sH">ทำงานน้อยกว่า (ชม.) = ครึ่งวัน</label><input type="number" step="0.5" id="sH"></div><div><label for="sO">OT ขั้นต่ำ (นาที)</label><input type="number" id="sO"></div>
       <div><label for="sD">วันทำงาน (0=อา … 6=ส)</label><input id="sD"></div><div><label for="sR">รัศมีตอกบัตร (เมตร)</label><input type="number" id="sR"></div>
-      <div><label for="sA">ละติจูดออฟฟิศ</label><input id="sA"></div><div><label for="sB">ลองจิจูดออฟฟิศ</label><input id="sB"></div></div>
+      </div><input id="sA" type="hidden"><input id="sB" type="hidden">
+    <label>ตำแหน่งออฟฟิศ — แตะบนแผนที่หรือลากหมุดเพื่อเลือก (วงสีน้ำเงินคือรัศมีตอกบัตร)</label><div id="sMap" style="height:280px;border-radius:14px;background:#DDE5F0;display:grid;place-items:center;color:#52627A;font-size:13px;text-align:center;padding:8px;margin-bottom:6px">เปิดส่วนนี้เพื่อโหลดแผนที่</div><div class="mut" id="sXY"></div>
     <label for="sP">วันหยุดบริษัท/นักขัตฤกษ์ (YYYY-MM-DD คั่นด้วย ,)</label><textarea id="sP" rows="2"></textarea>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="sGe" style="width:20px;height:20px"> บังคับต้องอยู่ในรัศมีออฟฟิศจึงตอกบัตรได้</label>
     <div class="row" style="margin-top:10px"><button class="g" id="sHere">📍 ใช้ตำแหน่งปัจจุบันเป็นออฟฟิศ</button><button id="sSave">บันทึกการตั้งค่า</button></div></details></div>
@@ -88,6 +98,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
 </main>
 <nav id="tabs"><button data-p="clock" class="on"><i>🕘</i>ตอกบัตร</button><button data-p="month"><i>📅</i>ประวัติ</button><button data-p="leave"><i>🤒</i>ลาป่วย</button><button data-p="hr" id="tabhr" hidden><i>📊</i>HR</button></nav>
 <div id="toast" role="status"></div>
+<div id="pa"></div>
 <script>
 const LIFF_ID='2007130450-YVNvyNbL',MAPS_KEY='AIzaSyAw5sDr5qXKIpun2dp4jpu8NerbXy6Hfew';
 const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -129,21 +140,58 @@ $('mm').onchange=loadMonth;
 $('lvb').onclick=async()=>{if(!$('lvd').value)return toast('กรุณาเลือกวันที่ลา');$('lvb').disabled=true;try{await api({action:'leave',date:$('lvd').value,reason:$('lvr').value});toast('แจ้งลาป่วยเรียบร้อย');$('lvr').value='';$('mm').value=today().slice(0,7);await loadMonth();await loadStatus()}catch(e){toast(e.message)}$('lvb').disabled=false};
 $('lvl').onclick=async e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;try{await api({action:'leave-cancel',date:c});toast('ยกเลิกการลาแล้ว');await loadMonth();await loadStatus()}catch(x){toast(x.message)}};
 /* HR */
-async function loadHR(){try{hrData=await api({action:'report',month:$('hm').value});const U=hrData.users;$('hb').innerHTML=U.length?U.map((u,i)=>{const s=u.sum;return '<tr class="c" data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td><td class="n">'+s.normal+'</td><td class="n">'+s.late+'</td><td class="n">'+s.half+'</td><td class="n">'+s.leave+'</td><td class="n">'+s.absent+'</td><td class="n">'+s.noout+'</td><td class="n">'+s.offday+'</td><td class="n">'+s.hours+'</td><td class="n"><b>'+s.ot+'</b></td></tr>'}).join(''):'<tr><td colspan="10" class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</td></tr>';
- $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');$('hd').hidden=true;fillSet(hrData.settings)}catch(e){toast(e.message)}}
+const TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const plabel=(f,t)=>{const p=f.split('-').map(Number);return 'งวด '+(+f.slice(8))+'–'+(+t.slice(8))+' '+TH[p[1]-1]+' '+(p[0]+543)};
+function defPeriod(){const t=today(),d=+t.slice(8);if(d>=16)return{m:t.slice(0,7),h:'1'};let y=+t.slice(0,4),m=+t.slice(5,7)-1;if(!m){m=12;y--}return{m:y+'-'+String(m).padStart(2,'0'),h:'2'}}
+function prange(){const m=$('hm').value,p=m.split('-').map(Number),last=new Date(Date.UTC(p[0],p[1],0)).getUTCDate();return $('hp').value==='1'?[m+'-01',m+'-15']:[m+'-16',m+'-'+String(last).padStart(2,'0')]}
+function initHR(){const p=defPeriod();$('hm').value=p.m;$('hp').value=p.h;const r=prange();$('hban').innerHTML='📌 งวดที่ควรสรุปตอนนี้: <b>'+plabel(r[0],r[1])+'</b> · ส่งให้บัญชีภายในวันที่ '+(p.h==='1'?'16':'1')}
+let EXL=[],curU=null,setLoaded=false;
+async function loadHR(){try{const r=prange();hrData=await api({action:'report',from:r[0],to:r[1]});renderHR()}catch(e){toast(e.message)}}
+function renderHR(){const U=hrData.users;$('hlab').textContent=plabel(hrData.from,hrData.to);
+ $('hb').innerHTML=U.length?U.map((u,i)=>{const s=u.sum;return '<tr class="c" data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td>'+[s.normal,s.late,s.half,s.leave,s.absent,s.noout,s.offday,s.hours].map(v=>'<td class="n">'+v+'</td>').join('')+'<td class="n"><b>'+s.ot+'</b></td><td><button class="g" style="padding:6px 10px" data-s="'+i+'">ใบสรุป</button></td></tr>'}).join(''):'<tr><td colspan="11" class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</td></tr>';
+ EXL=[];U.forEach(u=>u.days.forEach(d=>{if(d.status==='noout'||d.status==='absent')EXL.push({u,d})}));
+ $('hex').innerHTML=EXL.length?'<b style="color:#B45309">⚠️ ควรตรวจก่อนส่งบัญชี ('+EXL.length+' รายการ) · แตะเพื่อไปแก้เวลา</b><div>'+EXL.slice(0,60).map((x,i)=>'<button class="g" style="padding:6px 10px;margin:6px 6px 0 0;font-size:13px" data-x="'+i+'">'+esc(x.u.name)+' · '+thD(x.d.date)+' · '+(x.d.status==='noout'?'ลืมตอกออก':'ขาด')+'</button>').join('')+'</div>':'✅ ไม่มีรายการที่ต้องตรวจ (ไม่มีลืมตอกออก/ขาด)';
+ const c=hrData.closed;$('hcl').innerHTML=c?'🔒 <b>ปิดงวดแล้ว</b> โดย '+esc(c.by)+' เมื่อ '+new Date(c.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(c.changed.length?'<br><b style="color:#B91C1C">⚠️ ข้อมูลเปลี่ยนหลังปิดงวด: '+c.changed.map(esc).join(', ')+' — ควรแจ้งฝ่ายบัญชีและปิดงวดใหม่</b>':''):'ยังไม่ได้ปิดงวด — ตรวจรายการด้านบนแล้วกด "ปิดงวด" ก่อนส่งบัญชี';
+ $('hclose').textContent=c?'🔒 ปิดงวดใหม่ (อัปเดตตัวเลข)':'✅ ปิดงวด (ตรวจแล้ว)';$('hreopen').hidden=!c;
+ $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');$('hd').hidden=true;
+ if(!setLoaded){fillSet(hrData.settings);setLoaded=true}}
 $('hgo').onclick=loadHR;
-$('hb').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const u=hrData.users[+tr.dataset.i];$('hdt').textContent=u.name+' · '+hrData.month;$('hdb').innerHTML=u.days.map(d=>'<tr><td>'+thD(d.date)+'</td><td>'+bd(d.status)+(d.late&&d.status!=='late'?' <span class="mut">สาย</span>':'')+'</td><td>'+(d.in||'—')+'</td><td>'+(d.out||'—')+'</td><td class="n">'+(d.net||'')+'</td><td class="n">'+(d.ot||'')+'</td><td class="mut">'+esc(d.reason||'')+'</td></tr>').join('');$('hd').hidden=false;$('hd').scrollIntoView({behavior:'smooth'})};
+$('hex').onclick=e=>{const b=e.target.closest('button[data-x]');if(!b)return;const x=EXL[+b.dataset.x];$('fu').value=x.u.userId;$('fd').value=x.d.date;$('fi').value=x.d.in||'';$('fo').value='';$('dfix').open=true;$('dfix').scrollIntoView({behavior:'smooth'})};
+const dayRowP=d=>'<tr><td>'+thD(d.date)+'</td><td>'+bd(d.status)+(d.late&&d.status!=='late'?' <span class="mut">สาย</span>':'')+'</td><td>'+(d.in||'—')+'</td><td>'+(d.out||'—')+'</td><td class="n">'+(d.net||'')+'</td><td class="n">'+(d.ot||'')+'</td><td class="mut">'+esc(d.reason||'')+'</td></tr>';
+function showDetail(i){const u=hrData.users[i];curU=u;$('hdt').textContent=u.name+' · '+plabel(hrData.from,hrData.to);$('hdb').innerHTML=u.days.map(dayRowP).join('');$('hd').hidden=false;$('hd').scrollIntoView({behavior:'smooth'})}
+$('hb').onclick=e=>{const sb=e.target.closest('button[data-s]');if(sb){e.stopPropagation();printSheet(hrData.users[+sb.dataset.s]);return}const tr=e.target.closest('tr[data-i]');if(tr)showDetail(+tr.dataset.i)};
+const SIG='<div class="sig"><div>พนักงาน</div><div>HR ผู้ตรวจ</div><div>ฝ่ายบัญชีรับทราบ</div></div>';
+function printSheet(u){$('pa').innerHTML='<div class="sh"><h2>ใบสรุปการเข้างาน</h2><p><b>'+esc(u.name)+'</b> · '+plabel(hrData.from,hrData.to)+'</p><div class="sum">'+sumHTML(u.sum)+'</div><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody>'+u.days.map(dayRowP).join('')+'</tbody></table>'+SIG+'</div>';window.print()}
+$('hdp').onclick=()=>curU&&printSheet(curU);
+const KS=['normal','late','half','leave','absent','noout','offday','hours','ot'];
+$('hprint').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');const U=hrData.users,T=k=>+U.reduce((a,u)=>a+u.sum[k],0).toFixed(2);$('pa').innerHTML='<div class="sh"><h2>สรุปการเข้างานสำหรับฝ่ายบัญชี</h2><p>'+plabel(hrData.from,hrData.to)+(hrData.closed?' · ปิดงวดโดย '+esc(hrData.closed.by):' · (ยังไม่ปิดงวด)')+'</p><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลา</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT</th></tr></thead><tbody>'+U.map(u=>'<tr><td>'+esc(u.name)+'</td>'+KS.map(k=>'<td class="n">'+u.sum[k]+'</td>').join('')+'</tr>').join('')+'<tr><td><b>รวม</b></td>'+KS.map(k=>'<td class="n"><b>'+T(k)+'</b></td>').join('')+'</tr></tbody></table>'+SIG+'</div>';window.print()};
+function sumText(){const U=hrData.users;let t='สรุปการเข้างาน '+plabel(hrData.from,hrData.to)+'\n'+U.map(u=>{const s=u.sum;return '• '+u.name+': ปกติ '+s.normal+' | สาย '+s.late+' | ครึ่งวัน '+s.half+' | ลา '+s.leave+' | ขาด '+s.absent+' | '+s.hours+' ชม. | OT '+s.ot+' ชม.'}).join('\n');if(hrData.closed)t+='\n(HR ตรวจแล้ว ปิดงวดโดย '+hrData.closed.by+')';return t.slice(0,4900)}
+$('hcopy').onclick=async()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');try{await navigator.clipboard.writeText(sumText());toast('คัดลอกข้อความสรุปแล้ว วางในไลน์ได้เลย')}catch(e){prompt('คัดลอกข้อความนี้',sumText())}};
+$('hshare').onclick=async()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');try{if(!liff.isApiAvailable('shareTargetPicker'))throw 0;const r=await liff.shareTargetPicker([{type:'text',text:sumText()}]);if(r&&r.status==='success')toast('ส่งแล้ว')}catch(e){try{await navigator.clipboard.writeText(sumText());toast('ส่งผ่านไลน์ไม่ได้ในอุปกรณ์นี้ คัดลอกข้อความให้แล้ว')}catch(x){toast('ส่งไม่สำเร็จ')}}};
+$('hclose').onclick=async()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');if(EXL.length&&!confirm('ยังมี '+EXL.length+' รายการที่ควรตรวจ (ลืมตอกออก/ขาด) ปิดงวดต่อไปหรือไม่?'))return;try{await api({action:'close-period',from:hrData.from,to:hrData.to});toast('ปิดงวดแล้ว');loadHR()}catch(e){toast(e.message)}};
+$('hreopen').onclick=async()=>{if(!confirm('ยกเลิกการปิดงวดนี้?'))return;try{await api({action:'reopen-period',from:hrData.from,to:hrData.to});toast('ยกเลิกการปิดงวดแล้ว');loadHR()}catch(e){toast(e.message)}};
 function csv(rows,name){const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-$('csv1').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');csv([['ชื่อ','เดือน','ปกติ(วัน)','สาย(วัน)','ครึ่งวัน(วัน)','ลาป่วย(วัน)','ขาด(วัน)','ลืมตอกออก(วัน)','ทำวันหยุด(วัน)','ชั่วโมงทำงานรวม','OT(ชม.)']].concat(hrData.users.map(u=>[u.name,hrData.month,u.sum.normal,u.sum.late,u.sum.half,u.sum.leave,u.sum.absent,u.sum.noout,u.sum.offday,u.sum.hours,u.sum.ot])),'สรุปการเข้างาน-'+hrData.month+'.csv')};
-$('csv2').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');const r=[['ชื่อ','วันที่','สถานะ','เข้า','ออก','ชั่วโมงทำงาน','OT(ชม.)','สาย','หมายเหตุ']];hrData.users.forEach(u=>u.days.forEach(d=>r.push([u.name,d.date,(ST[d.status]||[d.status])[0],d.in||'',d.out||'',d.net||0,d.ot||0,d.late?'สาย':'',d.reason||''])));csv(r,'รายวัน-'+hrData.month+'.csv')};
+$('csv1').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');csv([['ชื่อ','งวด','ปกติ(วัน)','สาย(วัน)','ครึ่งวัน(วัน)','ลาป่วย(วัน)','ขาด(วัน)','ลืมตอกออก(วัน)','ทำวันหยุด(วัน)','ชั่วโมงทำงานรวม','OT(ชม.)']].concat(hrData.users.map(u=>[u.name,hrData.from+' ถึง '+hrData.to].concat(KS.map(k=>u.sum[k])))),'สรุปการเข้างาน-'+hrData.from+'_'+hrData.to+'.csv')};
+$('csv2').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');const r=[['ชื่อ','วันที่','สถานะ','เข้า','ออก','ชั่วโมงทำงาน','OT(ชม.)','สาย','หมายเหตุ']];hrData.users.forEach(u=>u.days.forEach(d=>r.push([u.name,d.date,(ST[d.status]||[d.status])[0],d.in||'',d.out||'',d.net||0,d.ot||0,d.late?'สาย':'',d.reason||''])));csv(r,'รายวัน-'+hrData.from+'_'+hrData.to+'.csv')};
 $('fb').onclick=async()=>{if(!$('fd').value)return toast('เลือกวันที่');if(!$('fi').value&&!confirm('ลบการตอกบัตรของวันนี้ ใช่หรือไม่?'))return;try{await api({action:'fix',userId:$('fu').value,date:$('fd').value,inTime:$('fi').value,outTime:$('fo').value});toast('บันทึกแล้ว');loadHR()}catch(e){toast(e.message)}};
-function fillSet(s){$('sS').value=s.workStart;$('sE').value=s.workEnd;$('sL').value=s.lunchMin;$('sG').value=s.lateGrace;$('sH').value=s.halfDayHours;$('sO').value=s.otMin;$('sD').value=s.workDays;$('sR').value=s.radius;$('sA').value=s.officeLat;$('sB').value=s.officeLng;$('sP').value=s.holidays;$('sGe').checked=!!s.geoRequired}
-$('sHere').onclick=()=>{if(!pos)return toast('ยังไม่พบตำแหน่งปัจจุบัน');$('sA').value=pos.lat.toFixed(6);$('sB').value=pos.lng.toFixed(6);toast('ใส่ตำแหน่งปัจจุบันแล้ว กดบันทึกการตั้งค่า')};
-$('sSave').onclick=async()=>{try{await api({action:'set-settings',workStart:$('sS').value,workEnd:$('sE').value,lunchMin:$('sL').value,lateGrace:$('sG').value,halfDayHours:$('sH').value,otMin:$('sO').value,workDays:$('sD').value,radius:$('sR').value,officeLat:$('sA').value,officeLng:$('sB').value,holidays:$('sP').value,geoRequired:$('sGe').checked});toast('บันทึกการตั้งค่าแล้ว');circ=null;map=null;await loadStatus();loadHR()}catch(e){toast(e.message)}};
+/* ตั้งค่า + แผนที่เลือกพิกัดออฟฟิศ */
+const xy=()=>{$('sXY').textContent='พิกัดที่เลือก: '+(+$('sA').value).toFixed(6)+', '+(+$('sB').value).toFixed(6)};
+function fillSet(s){$('sS').value=s.workStart;$('sE').value=s.workEnd;$('sL').value=s.lunchMin;$('sG').value=s.lateGrace;$('sH').value=s.halfDayHours;$('sO').value=s.otMin;$('sD').value=s.workDays;$('sR').value=s.radius;$('sA').value=s.officeLat;$('sB').value=s.officeLng;$('sP').value=s.holidays;$('sGe').checked=!!s.geoRequired;xy()}
+let sm=null,smk=null,smc=null;
+function setMap(){const box=$('sMap');if(!mapOK||!window.google){box.textContent='แผนที่ใช้ไม่ได้ ใช้ปุ่ม "ใช้ตำแหน่งปัจจุบันเป็นออฟฟิศ" แทนได้';return}
+ const c={lat:+$('sA').value,lng:+$('sB').value},R=+$('sR').value||150;
+ if(!sm){box.textContent='';sm=new google.maps.Map(box,{center:c,zoom:17,mapTypeControl:false,streetViewControl:false,fullscreenControl:false});smk=new google.maps.Marker({map:sm,position:c,draggable:true,title:'ลากเพื่อย้ายตำแหน่งออฟฟิศ'});smc=new google.maps.Circle({map:sm,center:c,radius:R,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.15,clickable:false});
+  const mv=p=>{smk.setPosition(p);smc.setCenter(p);$('sA').value=p.lat().toFixed(6);$('sB').value=p.lng().toFixed(6);xy()};sm.addListener('click',e=>mv(e.latLng));smk.addListener('dragend',e=>mv(e.latLng))}
+ else{smk.setPosition(c);smc.setCenter(c)}
+ smc.setRadius(R);google.maps.event.trigger(sm,'resize');sm.setCenter(c)}
+$('dset').addEventListener('toggle',()=>{if($('dset').open)setTimeout(setMap,60)});
+$('sR').oninput=()=>{if(smc)smc.setRadius(+$('sR').value||150)};
+$('sHere').onclick=()=>{if(!pos)return toast('ยังไม่พบตำแหน่งปัจจุบัน');$('sA').value=pos.lat.toFixed(6);$('sB').value=pos.lng.toFixed(6);xy();setMap();toast('ย้ายหมุดมาที่ตำแหน่งปัจจุบันแล้ว กดบันทึกการตั้งค่า')};
+$('sSave').onclick=async()=>{try{await api({action:'set-settings',workStart:$('sS').value,workEnd:$('sE').value,lunchMin:$('sL').value,lateGrace:$('sG').value,halfDayHours:$('sH').value,otMin:$('sO').value,workDays:$('sD').value,radius:$('sR').value,officeLat:$('sA').value,officeLng:$('sB').value,holidays:$('sP').value,geoRequired:$('sGe').checked});toast('บันทึกการตั้งค่าแล้ว');circ=null;map=null;mk=null;setLoaded=false;await loadStatus();loadHR()}catch(e){toast(e.message)}};
 /* แท็บ */
 $('tabs').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));['clock','month','leave','hr'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p);if(b.dataset.p==='month'||b.dataset.p==='leave')loadMonth();if(b.dataset.p==='hr'&&!hrData)loadHR()};
 (async()=>{try{await liff.init({liffId:LIFF_ID});if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}await login();
- const m=today().slice(0,7);$('mm').value=m;$('hm').value=m;$('lvd').value=today();ldMaps();gps();await loadStatus()}catch(e){$('who').textContent='เข้าสู่ระบบไม่สำเร็จ';$('msg').textContent='เปิดผ่านแอป LINE แล้วลองใหม่: '+e.message}})();
+ const m=today().slice(0,7);$('mm').value=m;initHR();$('lvd').value=today();ldMaps();gps();await loadStatus()}catch(e){$('who').textContent='เข้าสู่ระบบไม่สำเร็จ';$('msg').textContent='เปิดผ่านแอป LINE แล้วลองใหม่: '+e.message}})();
 </script>
 </body>
 </html>
