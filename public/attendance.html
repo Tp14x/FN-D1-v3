@@ -40,6 +40,11 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
 #pa{display:none}#pa table{font-size:12.5px}#pa h2{font-size:19px;margin:0 0 4px}
 .sig{display:flex;gap:28px;margin-top:46px}.sig div{flex:1;border-top:1px solid #000;padding-top:6px;text-align:center;font-size:12px}
 @media print{body{background:#fff;padding:0}header,main,nav,#toast{display:none!important}#pa{display:block;padding:8px}#pa .sh{page-break-after:always}#pa .sum{grid-template-columns:repeat(7,1fr)}}
+.emp{background:#fff;border:1px solid var(--line);border-radius:14px;margin:0 0 8px}
+.emp>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;padding:12px 14px;list-style:none;font-weight:400;user-select:none}
+.emp>summary::-webkit-details-marker{display:none}.emp>summary::before{content:"▸";color:var(--mut)}.emp[open]>summary::before{content:"▾"}
+.emp .en{font-weight:600;flex:1;min-width:110px}.emp .ec{display:flex;gap:4px;flex-wrap:wrap}.emp .eh{color:var(--mut);font-size:13px;white-space:nowrap}
+.emp[open]{border-color:#BFD2FF}.emp .eb{padding:0 12px 12px}.emp .eb button{margin-top:10px}
 </style>
 </head>
 <body>
@@ -73,13 +78,12 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
     <button id="hgo" style="width:100%;margin:10px 0">แสดงสรุป</button>
     <div id="hlab" style="font-family:'Prompt',sans-serif;font-weight:600;margin:4px 0"></div>
     <div id="hex" class="mut" style="margin:8px 0"></div>
-    <div class="tw"><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลาป่วย</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT (ชม.)</th><th></th></tr></thead><tbody id="hb"></tbody></table></div>
-    <p class="mut">แตะชื่อเพื่อดูรายวัน · "ใบสรุป" พิมพ์หรือบันทึกเป็น PDF รายบุคคล</p>
+    <div id="hl"></div>
+    <p class="mut">แตะชื่อพนักงานเพื่อดูรายวัน (ใครขาด ลา สาย ครึ่งวัน) · ปุ่ม "ใบสรุป" ในแต่ละคนพิมพ์หรือบันทึกเป็น PDF</p>
     <div id="hcl" class="mut" style="margin:10px 0"></div>
     <div class="row" style="margin-bottom:10px"><button id="hclose">✅ ปิดงวด (ตรวจแล้ว)</button><button class="g" id="hreopen" hidden>ยกเลิกปิดงวด</button></div>
     <div class="grid" style="gap:8px 10px"><button class="g" id="hprint">🖨️ พิมพ์สรุปให้บัญชี</button><button class="g" id="hshare">📤 ส่งสรุปทางไลน์</button><button class="g" id="hcopy">📋 คัดลอกข้อความสรุป</button><button class="g" id="csv1">⬇️ สรุปรายคน (CSV)</button><button class="g" id="csv2">⬇️ รายวันทุกคน (CSV)</button></div>
   </div>
-  <div class="card" id="hd" hidden><h2 id="hdt"></h2><button class="g" id="hdp" style="margin-bottom:10px">🖨️ พิมพ์ใบสรุป / บันทึกเป็น PDF</button><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody id="hdb"></tbody></table></div></div>
   <div class="card"><details id="dfix"><summary>✏️ แก้เวลาตอกบัตรย้อนหลัง (กรณีลืมตอก)</summary>
     <div class="grid"><div><label for="fu">พนักงาน</label><select id="fu"></select></div><div><label for="fd">วันที่</label><input type="date" id="fd"></div><div><label for="fi">เวลาเข้า</label><input type="time" id="fi"></div><div><label for="fo">เวลาออก</label><input type="time" id="fo"></div></div>
     <p class="mut">เว้นเวลาเข้าไว้ว่าง = ลบการตอกบัตรของวันนั้น · ทุกการแก้ไขบันทึกในประวัติการกระทำ</p><button id="fb">บันทึกการแก้ไข</button></details>
@@ -91,6 +95,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
       <div><label for="sD">วันทำงาน (0=อา … 6=ส)</label><input id="sD"></div><div><label for="sR">รัศมีตอกบัตร (เมตร)</label><input type="number" id="sR"></div>
       </div><input id="sA" type="hidden"><input id="sB" type="hidden">
     <label>ตำแหน่งออฟฟิศ — แตะบนแผนที่หรือลากหมุดเพื่อเลือก (วงสีน้ำเงินคือรัศมีตอกบัตร)</label><div id="sMap" style="height:280px;border-radius:14px;background:#DDE5F0;display:grid;place-items:center;color:#52627A;font-size:13px;text-align:center;padding:8px;margin-bottom:6px">เปิดส่วนนี้เพื่อโหลดแผนที่</div><div class="mut" id="sXY"></div>
+    <div id="sManual" class="grid" style="display:none;margin-top:6px"><div><label for="sA2">ละติจูดออฟฟิศ (กรอกเองเมื่อแผนที่ใช้ไม่ได้)</label><input id="sA2"></div><div><label for="sB2">ลองจิจูดออฟฟิศ</label><input id="sB2"></div></div>
     <label for="sP">วันหยุดบริษัท/นักขัตฤกษ์ (YYYY-MM-DD คั่นด้วย ,)</label><textarea id="sP" rows="2"></textarea>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="sGe" style="width:20px;height:20px"> บังคับต้องอยู่ในรัศมีออฟฟิศจึงตอกบัตรได้</label>
     <div class="row" style="margin-top:10px"><button class="g" id="sHere">📍 ใช้ตำแหน่งปัจจุบันเป็นออฟฟิศ</button><button id="sSave">บันทึกการตั้งค่า</button></div></details></div>
@@ -105,7 +110,10 @@ const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<
 const ST={normal:['ปกติ','#16A34A'],late:['สาย','#D97706'],half:['ครึ่งวัน','#7C3AED'],leave:['ลาป่วย','#0891B2'],absent:['ขาด','#DC2626'],offday:['ทำวันหยุด','#2563EB'],working:['กำลังทำงาน','#16A34A'],noout:['ลืมตอกออก','#DC2626']};
 const bd=s=>{const t=ST[s]||[s,'#64748B'];return '<span class="b" style="background:'+t[1]+'">'+t[0]+'</span>'};
 const thD=d=>new Date(d+'T00:00:00Z').toLocaleDateString('th-TH',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
-let SES=null,S=null,ME={},pos=null,map=null,circ=null,mk=null,hrData=null,mapOK=false;
+let SES=null,S=null,ME={},pos=null,map=null,circ=null,mk=null,hrData=null,mapOK=false,mapFail=false,mapErr='';
+/* จับชื่อ error ของ Google Maps เพื่อบอกสาเหตุเป็นภาษาไทย */
+const _ce=console.error;console.error=function(){try{const m=Array.prototype.join.call(arguments,' '),x=m.match(/(RefererNotAllowedMapError|ApiNotActivatedMapError|ApiTargetBlockedMapError|BillingNotEnabledMapError|InvalidKeyMapError|MissingKeyMapError)/);if(x)mapErr=x[1]}catch(e){}return _ce.apply(console,arguments)};
+const MERR={RefererNotAllowedMapError:'กุญแจไม่อนุญาตให้ใช้กับหน้านี้ → ใน Google Cloud ที่ Website restrictions ของกุญแจ ให้เพิ่ม '+location.origin+'/*',ApiNotActivatedMapError:'ยังไม่ได้เปิด Maps JavaScript API ใน Google Cloud',ApiTargetBlockedMapError:'กุญแจถูกจำกัดไม่ให้ใช้ Maps JavaScript API',BillingNotEnabledMapError:'ยังไม่ได้ผูกบัญชีชำระเงิน (Billing) ใน Google Cloud',InvalidKeyMapError:'กุญแจ Google Maps ไม่ถูกต้อง',MissingKeyMapError:'ยังไม่ได้ใส่กุญแจ Google Maps'};
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3600)}
 async function login(){const t=liff.getAccessToken();if(!t)throw new Error('no token');const r=await fetch('/auth-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken:t})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.token)throw new Error(d.error||'เข้าสู่ระบบไม่สำเร็จ');SES=d.token}
 async function afetch(u,o){o=o||{};const run=()=>fetch(u,Object.assign({},o,{headers:Object.assign({},o.headers,SES?{Authorization:'Bearer '+SES}:{})}));let r=await run();if(r.status===401){try{await login();r=await run()}catch(e){}}return r}
@@ -115,10 +123,10 @@ const meters=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Mat
 setInterval(()=>{const n=new Date();$('tm').textContent=n.toLocaleTimeString('th-TH',{timeZone:'Asia/Bangkok',hour12:false});$('dt').textContent=n.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'long',year:'numeric'})},1000);
 /* แผนที่ + ตำแหน่ง */
 window.initMap=()=>{mapOK=true;drawMap()};
-function drawMap(){if(!mapOK||!S||!window.google)return;const c={lat:S.settings.officeLat,lng:S.settings.officeLng};$('map').textContent='';
- if(!map){map=new google.maps.Map($('map'),{center:c,zoom:17,disableDefaultUI:true,zoomControl:true});new google.maps.Marker({position:c,map,title:'ออฟฟิศ'});circ=new google.maps.Circle({map,center:c,radius:S.settings.radius,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.12})}
+function drawMap(){if(!mapOK||mapFail||!S||!window.google||!google.maps)return;const c={lat:S.settings.officeLat,lng:S.settings.officeLng};
+ if(!map){const mb=$('map');mb.textContent='';mb.style.display='block';mb.style.padding='0';map=new google.maps.Map(mb,{center:c,zoom:17,disableDefaultUI:true,zoomControl:true});new google.maps.Marker({position:c,map,title:'ออฟฟิศ'});circ=new google.maps.Circle({map,center:c,radius:S.settings.radius,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.12})}
  if(pos){const p={lat:pos.lat,lng:pos.lng};if(!mk)mk=new google.maps.Marker({map,position:p,icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:'#2563EB',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});else mk.setPosition(p)}}
-window.gm_authFailure=()=>{$('map').textContent='แผนที่ใช้ไม่ได้ (กุญแจ Google Maps) แต่ยังตอกบัตรได้ตามปกติ'};
+window.gm_authFailure=()=>setTimeout(()=>{mapFail=true;const t='แผนที่ใช้ไม่ได้: '+(MERR[mapErr]||'กุญแจ Google Maps ถูกปฏิเสธ (กด F12 ดู Console เพื่อดูสาเหตุ)')+' · ยังตอกบัตรได้ตามปกติ';for(const id of['map','sMap']){const b=$(id);if(b){b.style.display='grid';b.textContent=t}}if(typeof showManual==='function')showManual()},60);
 function ldMaps(){const s=document.createElement('script');s.async=true;s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(MAPS_KEY)+'&callback=initMap';s.onerror=()=>{$('map').textContent='โหลดแผนที่ไม่สำเร็จ แต่ยังตอกบัตรได้ตามปกติ'};document.head.appendChild(s)}
 function gps(){if(!navigator.geolocation){$('dc').textContent='อุปกรณ์ไม่รองรับ GPS';return}navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};upd();drawMap()},e=>{pos=null;$('dc').textContent='ไม่พบตำแหน่ง: กรุณาอนุญาตตำแหน่ง/เปิด GPS';$('dc').style.cssText='background:#FDE8E8;color:#C81E1E';upd()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
 function dist(){return pos&&S?Math.round(meters(S.settings.officeLat,S.settings.officeLng,pos.lat,pos.lng)):null}
@@ -148,21 +156,20 @@ function initHR(){const p=defPeriod();$('hm').value=p.m;$('hp').value=p.h;const 
 let EXL=[],curU=null,setLoaded=false;
 async function loadHR(){try{const r=prange();hrData=await api({action:'report',from:r[0],to:r[1]});renderHR()}catch(e){toast(e.message)}}
 function renderHR(){const U=hrData.users;$('hlab').textContent=plabel(hrData.from,hrData.to);
- $('hb').innerHTML=U.length?U.map((u,i)=>{const s=u.sum;return '<tr class="c" data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td>'+[s.normal,s.late,s.half,s.leave,s.absent,s.noout,s.offday,s.hours].map(v=>'<td class="n">'+v+'</td>').join('')+'<td class="n"><b>'+s.ot+'</b></td><td><button class="g" style="padding:6px 10px" data-s="'+i+'">ใบสรุป</button></td></tr>'}).join(''):'<tr><td colspan="11" class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</td></tr>';
+ const chips=s=>[['ปกติ',s.normal,'#16A34A'],['สาย',s.late,'#D97706'],['ครึ่งวัน',s.half,'#7C3AED'],['ลา',s.leave,'#0891B2'],['ขาด',s.absent,'#DC2626'],['ลืมตอกออก',s.noout,'#B91C1C'],['ทำวันหยุด',s.offday,'#2563EB']].filter(x=>x[1]).map(x=>'<span class="b" style="background:'+x[2]+'">'+x[0]+' '+x[1]+'</span>').join('');
+ $('hl').innerHTML=U.length?U.map((u,i)=>'<details class="emp"><summary><span class="en">'+esc(u.name)+'</span><span class="ec">'+chips(u.sum)+'</span><span class="eh">'+u.sum.hours+' ชม. · OT '+u.sum.ot+'</span></summary><div class="eb"><div class="sum">'+sumHTML(u.sum)+'</div><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody>'+(u.days.length?u.days.map(dayRowP).join(''):'<tr><td colspan="7" class="mut" style="text-align:center;padding:14px">ไม่มีข้อมูลในงวดนี้</td></tr>')+'</tbody></table></div><button class="g" data-s="'+i+'">🖨️ ใบสรุป '+esc(u.name)+'</button></div></details>').join(''):'<div class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</div>';
  EXL=[];U.forEach(u=>u.days.forEach(d=>{if(d.status==='noout'||d.status==='absent')EXL.push({u,d})}));
  $('hex').innerHTML=EXL.length?'<b style="color:#B45309">⚠️ ควรตรวจก่อนส่งบัญชี ('+EXL.length+' รายการ) · แตะเพื่อไปแก้เวลา</b><div>'+EXL.slice(0,60).map((x,i)=>'<button class="g" style="padding:6px 10px;margin:6px 6px 0 0;font-size:13px" data-x="'+i+'">'+esc(x.u.name)+' · '+thD(x.d.date)+' · '+(x.d.status==='noout'?'ลืมตอกออก':'ขาด')+'</button>').join('')+'</div>':'✅ ไม่มีรายการที่ต้องตรวจ (ไม่มีลืมตอกออก/ขาด)';
  const c=hrData.closed;$('hcl').innerHTML=c?'🔒 <b>ปิดงวดแล้ว</b> โดย '+esc(c.by)+' เมื่อ '+new Date(c.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(c.changed.length?'<br><b style="color:#B91C1C">⚠️ ข้อมูลเปลี่ยนหลังปิดงวด: '+c.changed.map(esc).join(', ')+' — ควรแจ้งฝ่ายบัญชีและปิดงวดใหม่</b>':''):'ยังไม่ได้ปิดงวด — ตรวจรายการด้านบนแล้วกด "ปิดงวด" ก่อนส่งบัญชี';
  $('hclose').textContent=c?'🔒 ปิดงวดใหม่ (อัปเดตตัวเลข)':'✅ ปิดงวด (ตรวจแล้ว)';$('hreopen').hidden=!c;
- $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');$('hd').hidden=true;
+ $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');
  if(!setLoaded){fillSet(hrData.settings);setLoaded=true}}
 $('hgo').onclick=loadHR;
 $('hex').onclick=e=>{const b=e.target.closest('button[data-x]');if(!b)return;const x=EXL[+b.dataset.x];$('fu').value=x.u.userId;$('fd').value=x.d.date;$('fi').value=x.d.in||'';$('fo').value='';$('dfix').open=true;$('dfix').scrollIntoView({behavior:'smooth'})};
 const dayRowP=d=>'<tr><td>'+thD(d.date)+'</td><td>'+bd(d.status)+(d.late&&d.status!=='late'?' <span class="mut">สาย</span>':'')+'</td><td>'+(d.in||'—')+'</td><td>'+(d.out||'—')+'</td><td class="n">'+(d.net||'')+'</td><td class="n">'+(d.ot||'')+'</td><td class="mut">'+esc(d.reason||'')+'</td></tr>';
-function showDetail(i){const u=hrData.users[i];curU=u;$('hdt').textContent=u.name+' · '+plabel(hrData.from,hrData.to);$('hdb').innerHTML=u.days.map(dayRowP).join('');$('hd').hidden=false;$('hd').scrollIntoView({behavior:'smooth'})}
-$('hb').onclick=e=>{const sb=e.target.closest('button[data-s]');if(sb){e.stopPropagation();printSheet(hrData.users[+sb.dataset.s]);return}const tr=e.target.closest('tr[data-i]');if(tr)showDetail(+tr.dataset.i)};
+$('hl').onclick=e=>{const sb=e.target.closest('button[data-s]');if(sb)printSheet(hrData.users[+sb.dataset.s])};
 const SIG='<div class="sig"><div>พนักงาน</div><div>HR ผู้ตรวจ</div><div>ฝ่ายบัญชีรับทราบ</div></div>';
 function printSheet(u){$('pa').innerHTML='<div class="sh"><h2>ใบสรุปการเข้างาน</h2><p><b>'+esc(u.name)+'</b> · '+plabel(hrData.from,hrData.to)+'</p><div class="sum">'+sumHTML(u.sum)+'</div><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody>'+u.days.map(dayRowP).join('')+'</tbody></table>'+SIG+'</div>';window.print()}
-$('hdp').onclick=()=>curU&&printSheet(curU);
 const KS=['normal','late','half','leave','absent','noout','offday','hours','ot'];
 $('hprint').onclick=()=>{if(!hrData)return toast('กดแสดงสรุปก่อน');const U=hrData.users,T=k=>+U.reduce((a,u)=>a+u.sum[k],0).toFixed(2);$('pa').innerHTML='<div class="sh"><h2>สรุปการเข้างานสำหรับฝ่ายบัญชี</h2><p>'+plabel(hrData.from,hrData.to)+(hrData.closed?' · ปิดงวดโดย '+esc(hrData.closed.by):' · (ยังไม่ปิดงวด)')+'</p><table><thead><tr><th>ชื่อ</th><th class="n">ปกติ</th><th class="n">สาย</th><th class="n">ครึ่งวัน</th><th class="n">ลา</th><th class="n">ขาด</th><th class="n">ไม่ตอกออก</th><th class="n">ทำวันหยุด</th><th class="n">ชั่วโมง</th><th class="n">OT</th></tr></thead><tbody>'+U.map(u=>'<tr><td>'+esc(u.name)+'</td>'+KS.map(k=>'<td class="n">'+u.sum[k]+'</td>').join('')+'</tr>').join('')+'<tr><td><b>รวม</b></td>'+KS.map(k=>'<td class="n"><b>'+T(k)+'</b></td>').join('')+'</tr></tbody></table>'+SIG+'</div>';window.print()};
 function sumText(){const U=hrData.users;let t='สรุปการเข้างาน '+plabel(hrData.from,hrData.to)+'\n'+U.map(u=>{const s=u.sum;return '• '+u.name+': ปกติ '+s.normal+' | สาย '+s.late+' | ครึ่งวัน '+s.half+' | ลา '+s.leave+' | ขาด '+s.absent+' | '+s.hours+' ชม. | OT '+s.ot+' ชม.'}).join('\n');if(hrData.closed)t+='\n(HR ตรวจแล้ว ปิดงวดโดย '+hrData.closed.by+')';return t.slice(0,4900)}
@@ -178,15 +185,17 @@ $('fb').onclick=async()=>{if(!$('fd').value)return toast('เลือกวั�
 const xy=()=>{$('sXY').textContent='พิกัดที่เลือก: '+(+$('sA').value).toFixed(6)+', '+(+$('sB').value).toFixed(6)};
 function fillSet(s){$('sS').value=s.workStart;$('sE').value=s.workEnd;$('sL').value=s.lunchMin;$('sG').value=s.lateGrace;$('sH').value=s.halfDayHours;$('sO').value=s.otMin;$('sD').value=s.workDays;$('sR').value=s.radius;$('sA').value=s.officeLat;$('sB').value=s.officeLng;$('sP').value=s.holidays;$('sGe').checked=!!s.geoRequired;xy()}
 let sm=null,smk=null,smc=null;
-function setMap(){const box=$('sMap');if(!mapOK||!window.google){box.textContent='แผนที่ใช้ไม่ได้ ใช้ปุ่ม "ใช้ตำแหน่งปัจจุบันเป็นออฟฟิศ" แทนได้';return}
+function showManual(){$('sManual').style.display='grid';$('sA2').value=$('sA').value;$('sB2').value=$('sB').value}
+$('sA2').oninput=()=>{$('sA').value=$('sA2').value;xy()};$('sB2').oninput=()=>{$('sB').value=$('sB2').value;xy()};
+function setMap(){const box=$('sMap');if(mapFail){showManual();return}if(!mapOK||!window.google||!google.maps){box.textContent='แผนที่ยังโหลดไม่เสร็จ ลองปิดแล้วเปิดส่วนนี้ใหม่ หรือกรอกพิกัดด้านล่าง';showManual();return}
  const c={lat:+$('sA').value,lng:+$('sB').value},R=+$('sR').value||150;
- if(!sm){box.textContent='';sm=new google.maps.Map(box,{center:c,zoom:17,mapTypeControl:false,streetViewControl:false,fullscreenControl:false});smk=new google.maps.Marker({map:sm,position:c,draggable:true,title:'ลากเพื่อย้ายตำแหน่งออฟฟิศ'});smc=new google.maps.Circle({map:sm,center:c,radius:R,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.15,clickable:false});
+ if(!sm){box.textContent='';box.style.display='block';box.style.padding='0';sm=new google.maps.Map(box,{center:c,zoom:17,mapTypeControl:false,streetViewControl:false,fullscreenControl:false});smk=new google.maps.Marker({map:sm,position:c,draggable:true,title:'ลากเพื่อย้ายตำแหน่งออฟฟิศ'});smc=new google.maps.Circle({map:sm,center:c,radius:R,strokeColor:'#1D4ED8',strokeWeight:2,fillColor:'#1D4ED8',fillOpacity:.15,clickable:false});
   const mv=p=>{smk.setPosition(p);smc.setCenter(p);$('sA').value=p.lat().toFixed(6);$('sB').value=p.lng().toFixed(6);xy()};sm.addListener('click',e=>mv(e.latLng));smk.addListener('dragend',e=>mv(e.latLng))}
  else{smk.setPosition(c);smc.setCenter(c)}
  smc.setRadius(R);google.maps.event.trigger(sm,'resize');sm.setCenter(c)}
 $('dset').addEventListener('toggle',()=>{if($('dset').open)setTimeout(setMap,60)});
 $('sR').oninput=()=>{if(smc)smc.setRadius(+$('sR').value||150)};
-$('sHere').onclick=()=>{if(!pos)return toast('ยังไม่พบตำแหน่งปัจจุบัน');$('sA').value=pos.lat.toFixed(6);$('sB').value=pos.lng.toFixed(6);xy();setMap();toast('ย้ายหมุดมาที่ตำแหน่งปัจจุบันแล้ว กดบันทึกการตั้งค่า')};
+$('sHere').onclick=()=>{if(!pos)return toast('ยังไม่พบตำแหน่งปัจจุบัน');$('sA').value=pos.lat.toFixed(6);$('sB').value=pos.lng.toFixed(6);xy();if($('sManual').style.display!=='none'){$('sA2').value=$('sA').value;$('sB2').value=$('sB').value}setMap();toast('ย้ายหมุดมาที่ตำแหน่งปัจจุบันแล้ว กดบันทึกการตั้งค่า')};
 $('sSave').onclick=async()=>{try{await api({action:'set-settings',workStart:$('sS').value,workEnd:$('sE').value,lunchMin:$('sL').value,lateGrace:$('sG').value,halfDayHours:$('sH').value,otMin:$('sO').value,workDays:$('sD').value,radius:$('sR').value,officeLat:$('sA').value,officeLng:$('sB').value,holidays:$('sP').value,geoRequired:$('sGe').checked});toast('บันทึกการตั้งค่าแล้ว');circ=null;map=null;mk=null;setLoaded=false;await loadStatus();loadHR()}catch(e){toast(e.message)}};
 /* แท็บ */
 $('tabs').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));['clock','month','leave','hr'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p);if(b.dataset.p==='month'||b.dataset.p==='leave')loadMonth();if(b.dataset.p==='hr'&&!hrData)loadHR()};
