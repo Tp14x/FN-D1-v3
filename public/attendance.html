@@ -23,7 +23,22 @@ h2{font-family:'Prompt',sans-serif;font-size:17px;margin:0 0 10px}
 button,.btn{font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;cursor:pointer;background:var(--pri);color:#fff}
 button.g{background:#fff;color:var(--ink);border:1px solid var(--line)}button.big{padding:18px;font-size:17px}
 button:disabled{opacity:.4;cursor:not-allowed}
-input,select,textarea{font:inherit;width:100%;border:1px solid #D5DDEA;border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink)}
+/* ช่องกรอก: ขนาดและระยะเท่ากันทุกชนิด (วันที่/เดือน/เวลา/เลือก) กันล้นทับกันบนมือถือ */
+input,select,textarea{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin:0;font:inherit;font-size:16px;line-height:1.3;color:var(--ink);background-color:#fff;border:1.5px solid #D5DDEA;border-radius:12px}
+input:not([type=checkbox]):not([type=radio]),select{height:48px;padding:0 14px}
+textarea{padding:12px 14px;min-height:84px}
+input[type=date],input[type=month],input[type=time]{text-align:left;position:relative}
+input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.3em;margin:0;padding:0}
+input[type=date]::-webkit-datetime-edit,input[type=month]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{padding:0}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer;margin:0 0 0 8px}
+select{padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5l6 6 6-6' fill='none' stroke='%2352627A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:14px 9px}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(29,78,216,.16);outline:none}
+input[type=checkbox]{-webkit-appearance:auto;appearance:auto;display:inline-block;width:20px;height:20px;min-width:20px;padding:0;margin:0}
+.grid>*,.row>*{min-width:0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0 12px}
+label{margin:14px 0 6px}
+.card>input[type=month]{margin-bottom:4px}
+#msum{margin-top:14px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:10px}
@@ -45,6 +60,9 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;padding:8px 0}
 .emp>summary::-webkit-details-marker{display:none}.emp>summary::before{content:"▸";color:var(--mut)}.emp[open]>summary::before{content:"▾"}
 .emp .en{font-weight:600;flex:1;min-width:110px}.emp .ec{display:flex;gap:4px;flex-wrap:wrap}.emp .eh{color:var(--mut);font-size:13px;white-space:nowrap}
 .emp[open]{border-color:#BFD2FF}.emp .eb{padding:0 12px 12px}.emp .eb button{margin-top:10px}
+.xg{background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:10px 12px;margin-top:8px}.xn{font-weight:600;color:var(--ink);margin-bottom:2px}
+.xb{padding:6px 10px;margin:6px 6px 0 0;font-size:13px}.xb.no{border-color:#FCA5A5;color:#B91C1C}.xb.ab{border-color:#FCD34D;color:#92400E}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0 12px}label{margin:14px 0 6px}
 </style>
 </head>
 <body>
@@ -159,7 +177,8 @@ function renderHR(){const U=hrData.users;$('hlab').textContent=plabel(hrData.fro
  const chips=s=>[['ปกติ',s.normal,'#16A34A'],['สาย',s.late,'#D97706'],['ครึ่งวัน',s.half,'#7C3AED'],['ลา',s.leave,'#0891B2'],['ขาด',s.absent,'#DC2626'],['ลืมตอกออก',s.noout,'#B91C1C'],['ทำวันหยุด',s.offday,'#2563EB']].filter(x=>x[1]).map(x=>'<span class="b" style="background:'+x[2]+'">'+x[0]+' '+x[1]+'</span>').join('');
  $('hl').innerHTML=U.length?U.map((u,i)=>'<details class="emp"><summary><span class="en">'+esc(u.name)+'</span><span class="ec">'+chips(u.sum)+'</span><span class="eh">'+u.sum.hours+' ชม. · OT '+u.sum.ot+'</span></summary><div class="eb"><div class="sum">'+sumHTML(u.sum)+'</div><div class="tw"><table><thead><tr><th>วันที่</th><th>สถานะ</th><th>เข้า</th><th>ออก</th><th class="n">ชม.</th><th class="n">OT</th><th>หมายเหตุ</th></tr></thead><tbody>'+(u.days.length?u.days.map(dayRowP).join(''):'<tr><td colspan="7" class="mut" style="text-align:center;padding:14px">ไม่มีข้อมูลในงวดนี้</td></tr>')+'</tbody></table></div><button class="g" data-s="'+i+'">🖨️ ใบสรุป '+esc(u.name)+'</button></div></details>').join(''):'<div class="mut" style="text-align:center;padding:20px">ไม่มีข้อมูล</div>';
  EXL=[];U.forEach(u=>u.days.forEach(d=>{if(d.status==='noout'||d.status==='absent')EXL.push({u,d})}));
- $('hex').innerHTML=EXL.length?'<b style="color:#B45309">⚠️ ควรตรวจก่อนส่งบัญชี ('+EXL.length+' รายการ) · แตะเพื่อไปแก้เวลา</b><div>'+EXL.slice(0,60).map((x,i)=>'<button class="g" style="padding:6px 10px;margin:6px 6px 0 0;font-size:13px" data-x="'+i+'">'+esc(x.u.name)+' · '+thD(x.d.date)+' · '+(x.d.status==='noout'?'ลืมตอกออก':'ขาด')+'</button>').join('')+'</div>':'✅ ไม่มีรายการที่ต้องตรวจ (ไม่มีลืมตอกออก/ขาด)';
+ const gx=[];U.forEach(u=>{const idx=[];EXL.forEach((x,i)=>{if(x.u===u)idx.push(i)});if(idx.length)gx.push([u,idx])});
+ $('hex').innerHTML=EXL.length?'<b style="color:#B45309">⚠️ ควรตรวจก่อนส่งบัญชี ('+EXL.length+' รายการ · '+gx.length+' คน) · แตะวันที่เพื่อไปแก้เวลา</b>'+gx.map(g=>'<div class="xg"><div class="xn">'+esc(g[0].name)+' <span class="mut">'+g[1].length+' รายการ</span></div><div>'+g[1].map(i=>{const x=EXL[i],no=x.d.status==='noout';return '<button class="g xb '+(no?'no':'ab')+'" data-x="'+i+'">'+thD(x.d.date)+' · '+(no?'ลืมตอกออก':'ขาด')+'</button>'}).join('')+'</div></div>').join(''):'✅ ไม่มีรายการที่ต้องตรวจ (ไม่มีลืมตอกออก/ขาด)';
  const c=hrData.closed;$('hcl').innerHTML=c?'🔒 <b>ปิดงวดแล้ว</b> โดย '+esc(c.by)+' เมื่อ '+new Date(c.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(c.changed.length?'<br><b style="color:#B91C1C">⚠️ ข้อมูลเปลี่ยนหลังปิดงวด: '+c.changed.map(esc).join(', ')+' — ควรแจ้งฝ่ายบัญชีและปิดงวดใหม่</b>':''):'ยังไม่ได้ปิดงวด — ตรวจรายการด้านบนแล้วกด "ปิดงวด" ก่อนส่งบัญชี';
  $('hclose').textContent=c?'🔒 ปิดงวดใหม่ (อัปเดตตัวเลข)':'✅ ปิดงวด (ตรวจแล้ว)';$('hreopen').hidden=!c;
  $('fu').innerHTML=U.map(u=>'<option value="'+esc(u.userId)+'">'+esc(u.name)+'</option>').join('');
